@@ -92,12 +92,23 @@ jobs:
           unzip -q "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip" -d android/build
           echo "${GODOT_VERSION}.stable" > android/.build_version
           touch android/build/.gdignore
-          url=$(gh api repos/GodotVR/godot_openxr_vendors/releases/latest --jq '[.assets[] | select(.name | endswith(".zip"))][0].browser_download_url')
-          echo "Plugin vendors : $url"
-          wget -q "$url" -O "$RUNNER_TEMP/vendors.zip"
           mkdir -p "$RUNNER_TEMP/vendors"
-          unzip -q "$RUNNER_TEMP/vendors.zip" -d "$RUNNER_TEMP/vendors"
-          dossier=$(dirname "$(find "$RUNNER_TEMP/vendors" -path '*godotopenxrvendors/plugin.cfg' | head -n 1)")
+          dossier=""
+          for url in $(gh api repos/GodotVR/godot_openxr_vendors/releases/latest --jq '.assets[] | select(.name | endswith(".zip")) | .browser_download_url'); do
+            nom=$(basename "$url" .zip)
+            wget -q "$url" -O "$RUNNER_TEMP/$nom.zip"
+            unzip -q -o "$RUNNER_TEMP/$nom.zip" -d "$RUNNER_TEMP/vendors/$nom"
+            cfg=$(find "$RUNNER_TEMP/vendors/$nom" -path '*godotopenxrvendors/plugin.cfg' | head -n 1)
+            if [ -n "$cfg" ]; then
+              echo "Plugin vendors trouve dans : $url"
+              dossier=$(dirname "$cfg")
+              break
+            fi
+          done
+          if [ -z "$dossier" ]; then
+            echo "Plugin godotopenxrvendors introuvable dans la derniere release"
+            exit 1
+          fi
           mkdir -p addons
           cp -r "$dossier" addons/godotopenxrvendors
           printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/godotopenxrvendors/plugin.cfg")\n' >> project.godot
