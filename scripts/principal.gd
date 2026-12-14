@@ -3,6 +3,7 @@ extends Node3D
 const TABLES := preload("res://scripts/tables.gd")
 const SCRIPT_SONS := preload("res://scripts/sons.gd")
 const SCRIPT_MENU := preload("res://scripts/menu.gd")
+const SCRIPT_AUTOTEST := preload("res://scripts/autotest.gd")
 const CENTRE_ORBITE := Vector3(0.0, 1.0, -0.05)
 
 const VUES := [
@@ -60,6 +61,12 @@ func _ready() -> void:
 		_fermer_menu()
 		transition_camera = 1.0
 		_captures()
+	elif "--autotest" in OS.get_cmdline_user_args():
+		_fermer_menu()
+		var auto := SCRIPT_AUTOTEST.new()
+		auto.name = "Autotest"
+		auto.principal = self
+		add_child(auto)
 
 
 func _table_demandee() -> int:
