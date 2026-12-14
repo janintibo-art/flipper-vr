@@ -116,7 +116,7 @@ jobs:
           if [ -f addons/godotopenxrvendors/plugin.cfg ]; then
             printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/godotopenxrvendors/plugin.cfg")\n' >> project.godot
           fi
-          godot --headless --path . --import
+          godot --headless --path . --import || echo "Godot a quitte avec le code $? apres l'import (plugin vendors), on continue"
 
       - name: Export Quest (apk)
         env:
@@ -125,7 +125,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p builds/quest
-          godot --headless --path . --export-debug "Quest" builds/quest/flipper_vr.apk
+          godot --headless --path . --export-debug "Quest" builds/quest/flipper_vr.apk || echo "Godot a quitte avec le code $? apres l'export, on verifie l'apk"
           ls -la builds/quest
           test -f builds/quest/flipper_vr.apk
 
