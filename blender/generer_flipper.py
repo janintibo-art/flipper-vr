@@ -49,6 +49,18 @@ def z_haut(y):
 ORIGINE_PF = Vector((0.0, Y_PF0, z_haut(Y_PF0) - RETRAIT_VITRE))
 
 
+def dimensions(largeur, longueur, cab_y0, cab_y1, bb_w, bb_y0, cx, x_lanceur):
+    global W_PF, L_PF, CAB_Y0, CAB_Y1, CAB_W, Y_PF0, BB_W, BB_Y0, ORIGINE_PF, CX, X_LANCEUR, CENTRE_ARCHE
+    W_PF, L_PF = largeur, longueur
+    CAB_Y0, CAB_Y1 = cab_y0, cab_y1
+    CAB_W = W_PF + 2 * EP
+    Y_PF0 = CAB_Y0 + EP + 0.002
+    BB_W, BB_Y0 = bb_w, bb_y0
+    ORIGINE_PF = Vector((0.0, Y_PF0, z_haut(Y_PF0) - RETRAIT_VITRE))
+    CX, X_LANCEUR = cx, x_lanceur
+    CENTRE_ARCHE = (0.0, L_PF - W_PF / 2)
+
+
 def remise_a_zero():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(DOSSIER_TEX, exist_ok=True)

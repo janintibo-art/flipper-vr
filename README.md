@@ -54,6 +54,7 @@ Le menu principal propose 10 emplacements de tables (flèches < et >). Le catalo
 |---|---|---|---|---|
 | Stellar Forge | `blender/generer_flipper.py` -> `assets/modeles/flipper.glb` | `scripts/jeu.gd` | `scripts/ecran_dmd.gd` | `assets/sons/` |
 | L'Or du Kraken | `blender/generer_pirate.py` -> `assets/modeles/pirate.glb` | `scripts/tables/pirate/regles_pirate.gd` | `scripts/tables/pirate/ecran_pirate.gd` | `assets/sons/pirate/` (`outils/generer_sons_pirate.py`) |
+| Neon Circuit | `blender/generer_cyber.py` -> `assets/modeles/cyber.glb` | `scripts/tables/cyber/regles_cyber.gd` | `scripts/tables/cyber/ecran_cyber.gd` | `assets/sons/cyber/` (`outils/generer_sons_cyber.py`) |
 
 Ajouter une table : un script Blender qui réutilise les outils de `generer_flipper.py`, un script de règles qui hérite de `jeu.gd`, un écran qui hérite de `ecran_dmd.gd`, un dossier de sons (les sons absents reprennent ceux de `assets/sons/`), puis une entrée dans `scripts/tables.gd`.
 
@@ -71,3 +72,17 @@ Décor pirate (v0.7) : `blender/decor_pirate.py` (cordages, tentacules 3D, crân
 - Poteau de secours entre les battes : il monte 30 s quand les couloirs C-A-P sont complets ou grâce au trésor POTEAU, et redescend après avoir sauvé une bille.
 - Perroquet sur le plastique gauche : il bat des ailes et crie sur les rampes et les jackpots.
 - Plastiques peints (`blender/atlas_pirate.py`), panneaux BUTIN et ABORDAGE à l'entrée des rampes, pièces d'or près du coffre, boulets de canon.
+
+### Neon Circuit (v0.9)
+Table plus grande (plateau large 0,60 x 1,15 m au lieu de 0,514 x 1,067 m) : `gf.dimensions()` dans `blender/generer_flipper.py` redimensionne la caisse et le fronton, et `jeu.gd` lit la position du couloir de lancement dans le repère `REPERE_LANCEUR`.
+Décor : `blender/decor_cyber.py` (néons, immeubles, drone, tête d'IA, tube de lock, noyau), `blender/atlas_cyber.py` (écrans et plastiques), salle `blender/generer_salle_neon.py` -> `assets/modeles/salle_neon.glb` (les repères `LUMIERE_SALLE_n_RRGGBB` donnent la couleur des lumières). Rendus : `python3 blender/rendu_captures.py -- 48 cyber`.
+
+- 4 battes (2 en bas, 1 en haut à gauche, 1 en haut à droite), 3 rampes, 2 orbites qui forment une boucle, spinner, 4 bumpers, couloirs N-E-O.
+- PARE-FEU : 4 cibles tombantes devant la rampe centrale. Les baisser ouvre la CHAMBRE FORTE : la bille reste bloquée, visible dans le tube transparent. 3 locks = SURCHARGE (multibille 4 billes).
+- Pendant la surcharge : rampes gauche et droite = JACKPOT 250 000, après 2 jackpots la chambre forte donne le SUPER JACKPOT 1 000 000.
+- NOYAU magnétique au centre : allumé par le trou PORT (ou par le terminal), il attrape la bille, la fait léviter 2 s puis la relance. 3 captures = FUSION (une bille en plus).
+- TERMINAL (trou à droite) : les 3 cibles I-C-E le préparent, puis il donne un hack au hasard (crédits, noyau, kickback, réinjection, ball save, bonus, lettre, pare-feu, extra ball).
+- Lettres H-A-C-K-E-R : rampe gauche, rampe droite, orbite gauche, orbite droite, 15 tours de spinner, couloirs N-E-O. Les 6 lettres = OVERDRIVE (points x3 pendant 30 s).
+- Orbite gauche puis droite (ou l'inverse) en moins de 2,5 s = BOUCLE NEON.
+- KICKBACK à gauche, RÉINJECTION à droite (la bille perdue repart du lanceur), porte à sens unique en haut du couloir de lancement.
+- La tête d'IA suit la bille des yeux et sa visière change de couleur, le drone flotte en haut à droite.

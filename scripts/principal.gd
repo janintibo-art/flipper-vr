@@ -122,11 +122,13 @@ func _appliquer_salle(chemin: String) -> void:
 	salle_table = (load(chemin) as PackedScene).instantiate() as Node3D
 	add_child(salle_table)
 	var n := 0
-	for m in salle_table.find_children("LUMIERE_TAVERNE_*", "Node3D", true, false):
+	var reperes := salle_table.find_children("LUMIERE_TAVERNE_*", "Node3D", true, false)
+	reperes.append_array(salle_table.find_children("LUMIERE_SALLE_*", "Node3D", true, false))
+	for m in reperes:
 		if mode_mobile and n >= 2:
 			break
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.6, 0.25)
+		l.light_color = _couleur_nom(String(m.name), Color(1.0, 0.6, 0.25))
 		l.light_energy = 1.4
 		l.omni_range = 4.5
 		l.shadow_enabled = false
@@ -134,6 +136,13 @@ func _appliquer_salle(chemin: String) -> void:
 		l.global_position = (m as Node3D).global_position
 		lanternes.append(l)
 		n += 1
+
+
+func _couleur_nom(nom: String, defaut: Color) -> Color:
+	var h := nom.get_slice("_", nom.get_slice_count("_") - 1)
+	if h.length() == 6 and h.is_valid_hex_number():
+		return Color.html(h)
+	return defaut
 
 
 func _sur_table_choisie(i: int) -> void:
@@ -481,7 +490,7 @@ func _creer_lumieres_plateau() -> void:
 		if mode_mobile and n >= 4:
 			break
 		var l := OmniLight3D.new()
-		l.light_color = couleurs.get(String(m.name), Color(1.0, 0.82, 0.6))
+		l.light_color = _couleur_nom(String(m.name), couleurs.get(String(m.name), Color(1.0, 0.82, 0.6)))
 		l.light_energy = 0.35
 		l.omni_range = 0.22
 		l.omni_attenuation = 1.6

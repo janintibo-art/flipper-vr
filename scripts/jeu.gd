@@ -58,6 +58,9 @@ var entrees_actives := true
 var chapeaux := []
 var bumpers_pos := []
 var flashers := []
+var x_lanceur := X_LANCEUR
+var limite_x := 0.32
+var limite_y := 1.2
 
 
 func preparer(t: Node3D, est_mobile: bool, gestionnaire_sons) -> void:
@@ -71,6 +74,10 @@ func preparer(t: Node3D, est_mobile: bool, gestionnaire_sons) -> void:
 	dir_droite = (droite - bas).normalized()
 	normale = dir_droite.cross(dir_haut).normalized()
 	depart = _pos("DEPART_BILLE")
+	limite_x = (droite - bas).length() + 0.06
+	limite_y = (haut - bas).length() + 0.13
+	if _noeud("REPERE_LANCEUR"):
+		x_lanceur = (_pos("REPERE_LANCEUR") - bas).dot(dir_droite)
 	_creer_collisions()
 	_creer_bumpers()
 	_creer_battes()
@@ -303,6 +310,14 @@ func _billes_en_jeu() -> Array[RigidBody3D]:
 	return r
 
 
+func _billes_actives() -> int:
+	var n := 0
+	for b in billes:
+		if is_instance_valid(b) and not String(b.get_meta("etat")) in ["perdue", "lock"]:
+			n += 1
+	return n
+
+
 func _servir_bille(auto: bool) -> void:
 	var b := _creer_bille()
 	b.global_position = depart
@@ -452,11 +467,11 @@ func _maj_bille(b: RigidBody3D) -> void:
 	var y := rel.dot(dir_haut)
 	var x := rel.dot(dir_droite)
 	var z := rel.dot(normale)
-	if z < -0.05 or y > 1.2 or y < -0.2 or absf(x) > 0.32:
+	if z < -0.05 or y > limite_y or y < -0.2 or absf(x) > limite_x:
 		b.linear_velocity = Vector3.ZERO
 		b.global_position = depart
 		return
-	if y < 0.05 and x < X_LANCEUR - 0.006:
+	if y < 0.05 and x < x_lanceur - 0.006:
 		_bille_perdue(b)
 		return
 	if temps > float(b.get_meta("sans_capture")):
@@ -471,7 +486,7 @@ func _maj_bille(b: RigidBody3D) -> void:
 func _bille_perdue(b: RigidBody3D) -> void:
 	b.set_meta("etat", "perdue")
 	_retirer_bille(b)
-	var restantes := _billes_en_jeu().size()
+	var restantes := _billes_actives()
 	if temps < fin_ball_save:
 		_annoncer("save", "BALL SAVE", Color(0.3, 1.0, 0.5))
 		_jingle("ball_save", -3.0, 1.0)

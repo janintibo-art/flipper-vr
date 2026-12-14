@@ -121,6 +121,10 @@ def decor_salle(nom_module):
     for o in list(bpy.data.objects):
         if o.name.startswith("LUMIERE_TAVERNE_"):
             lumiere("L_" + o.name, "POINT", o.matrix_world.translation, 25, (1.0, 0.55, 0.2), taille=0.08)
+        elif o.name.startswith("LUMIERE_SALLE_"):
+            h = o.name.split("_")[-1]
+            coul = tuple((int(h[i:i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4))
+            lumiere("L_" + o.name, "POINT", o.matrix_world.translation, 30, coul, taille=0.1)
     w = bpy.data.worlds.new("monde")
     bpy.context.scene.world = w
     bg = w.node_tree.nodes.get("Background")
@@ -206,7 +210,7 @@ def eclairage():
     bm.to_mesh(me)
     bm.free()
     me.materials.append(bille)
-    for k, (x, y) in enumerate(((gf.PIVOT_G[0] + 0.05, 0.215), (0.02, 0.70), (-0.16, 0.50))):
+    for k, (x, y) in enumerate(getattr(TABLE, "BILLES_RENDU", ((gf.PIVOT_G[0] + 0.05, 0.215), (0.02, 0.70), (-0.16, 0.50)))):
         o = bpy.data.objects.new("BILLE_%d" % k, me)
         bpy.context.scene.collection.objects.link(o)
         o.parent = P
