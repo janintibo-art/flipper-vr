@@ -82,20 +82,39 @@ func preparer(t: Node3D, est_mobile: bool, gestionnaire_sons) -> void:
 	spinner = _noeud("SPINNER_VOLET")
 	if spinner:
 		spinner_repos = spinner.global_transform
-	for nom in ["CAPTEUR_RAMPE", "CAPTEUR_RAMPE_G", "CAPTEUR_ORBITE", "CAPTEUR_SPINNER",
-			"CAPTEUR_COULOIR_1", "CAPTEUR_COULOIR_2", "CAPTEUR_COULOIR_3"]:
-		var n := _noeud(nom)
-		if n:
-			capteurs[nom] = n.global_position
+	for n in table.find_children("CAPTEUR_*", "Node3D", true, false):
+		capteurs[String(n.name)] = (n as Node3D).global_position
 	for n in table.find_children("INSERT_*", "MeshInstance3D", true, false):
 		var m := _materiau_unique(n as MeshInstance3D)
 		if m:
 			m.emission_enabled = true
 			inserts[String(n.name)] = m
-	for k in [1, 2]:
+	for k in range(1, 5):
 		var f := _noeud("FLASHER_%d" % k) as MeshInstance3D
-		flashers.append(_materiau_unique(f))
+		if f:
+			flashers.append(_materiau_unique(f))
+	_preparer_table()
 	_servir_bille(false)
+
+
+func _preparer_table() -> void:
+	pass
+
+
+func _reinitialiser_table() -> void:
+	pass
+
+
+func _maj_table_physique(_delta: float) -> void:
+	pass
+
+
+func _maj_table(_delta: float) -> void:
+	pass
+
+
+func _contact_table(_type: String, _corps: Node3D, _b: RigidBody3D) -> void:
+	pass
 
 
 func _noeud(nom: String) -> Node3D:
@@ -154,6 +173,8 @@ func _creer_collisions() -> void:
 			type = "sling"
 		elif nom.begins_with("COL_CIBLE"):
 			type = "cible"
+		elif nom.begins_with("COL_TOMBANTE"):
+			type = "tombante"
 		var forme_concave := mi.mesh.create_trimesh_shape()
 		forme_concave.backface_collision = true
 		var corps := StaticBody3D.new()
@@ -168,7 +189,7 @@ func _creer_collisions() -> void:
 
 
 func _creer_bumpers() -> void:
-	for i in range(1, 4):
+	for i in range(1, 9):
 		var b := _noeud("BUMPER_%d" % i)
 		if b == null:
 			continue
@@ -190,7 +211,7 @@ func _creer_bumpers() -> void:
 
 func _creer_battes() -> void:
 	var mat_batte := _materiau_physique(0.25, 0.6)
-	for cote in ["G", "D"]:
+	for cote in ["G", "D", "GH", "DH"]:
 		var v := _noeud("BATTE_" + cote) as MeshInstance3D
 		if v == null:
 			continue
@@ -208,7 +229,7 @@ func _creer_battes() -> void:
 			"repos": v.global_transform,
 			"angle": 0.0,
 			"actif": false,
-			"sens": 1.0 if cote == "G" else -1.0,
+			"sens": 1.0 if cote.begins_with("G") else -1.0,
 		}
 
 
@@ -224,7 +245,7 @@ func _creer_slings() -> void:
 
 
 func _creer_trous() -> void:
-	for i in [1, 2]:
+	for i in range(1, 7):
 		var t := _noeud("TROU_%d" % i)
 		if t == null:
 			continue
@@ -309,6 +330,7 @@ func demarrer_partie() -> void:
 	cibles = [false, false, false]
 	couloirs = [false, false, false]
 	_nouvelle_balle_stats()
+	_reinitialiser_table()
 	for t in trous:
 		if t["bille"] != null:
 			_retirer_bille(t["bille"])
@@ -359,8 +381,9 @@ func _bille_au_lanceur() -> RigidBody3D:
 func _batte_active(cote: String) -> bool:
 	if not entrees_actives:
 		return false
-	var action := "batte_gauche" if cote == "G" else "batte_droite"
-	return Input.is_action_pressed(action) or bool(vr_batte[cote])
+	var main := cote.left(1)
+	var action := "batte_gauche" if main == "G" else "batte_droite"
+	return Input.is_action_pressed(action) or bool(vr_batte[main])
 
 
 func _physics_process(delta: float) -> void:
@@ -371,6 +394,7 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(b):
 			_maj_bille(b)
 	_maj_capteurs()
+	_maj_table_physique(delta)
 
 
 func _maj_battes(delta: float) -> void:
@@ -384,8 +408,8 @@ func _maj_battes(delta: float) -> void:
 		var etait_actif: bool = b["actif"]
 		var repos: Transform3D = b["repos"]
 		if actif and not etait_actif:
-			_vibrer(cote, 0.5)
-			_son("batte_haut", repos.origin)
+			_vibrer(cote.left(1), 0.5)
+			_son("batte_haut", repos.origin, 0.0 if cote.length() == 1 else -3.0)
 		elif etait_actif and not actif:
 			_son("batte_bas", repos.origin, -6.0)
 		b["actif"] = actif
@@ -465,7 +489,7 @@ func _bille_perdue(b: RigidBody3D) -> void:
 		await get_tree().create_timer(1.0, false).timeout
 		_servir_bille(false)
 		return
-	var bonus := (rampes_balle * 5000 + cibles_balle * 2000 + spins_balle * 100 + 1000) * bonus_mult
+	var bonus := _bonus_fin_balle() * bonus_mult
 	score += bonus
 	_annoncer("bonus", "BONUS", Color(1.0, 0.75, 0.2), bonus)
 	for k in 10:
@@ -484,6 +508,10 @@ func _bille_perdue(b: RigidBody3D) -> void:
 	else:
 		_annoncer("balle", "BALLE %d" % balle, Color(1.0, 0.55, 0.1))
 	_servir_bille(false)
+
+
+func _bonus_fin_balle() -> int:
+	return rampes_balle * 5000 + cibles_balle * 2000 + spins_balle * 100 + 1000
 
 
 func _capturer(b: RigidBody3D, t: Dictionary) -> void:
@@ -609,6 +637,8 @@ func _sur_contact(corps: Node, b: RigidBody3D) -> void:
 			_sling(corps as Node3D, b)
 		"cible":
 			_cible(corps as Node3D, b)
+		_:
+			_contact_table(type, corps as Node3D, b)
 
 
 func _dans_plan(v: Vector3) -> Vector3:
@@ -685,6 +715,7 @@ func _process(delta: float) -> void:
 	_maj_spinner(delta)
 	_maj_roulements()
 	_maj_inserts()
+	_maj_table(delta)
 
 
 func _maj_spinner(delta: float) -> void:
@@ -724,37 +755,44 @@ func _maj_inserts() -> void:
 	var clignote_vite := fmod(t * 2.5, 1.0) < 0.5
 	for nom in inserts:
 		var m: StandardMaterial3D = inserts[nom]
-		var allume := false
-		var clignote := false
+		var etat := [false, false]
 		if not en_jeu:
 			var phase := float(absi(hash(nom)) % 100) / 100.0
-			allume = fmod(t * 0.8 + phase, 1.0) < 0.5
-		elif nom.begins_with("INSERT_CIBLE_"):
-			allume = cibles[int(nom.trim_prefix("INSERT_CIBLE_")) - 1]
-		elif nom.begins_with("INSERT_COULOIR_"):
-			allume = couloirs[int(nom.trim_prefix("INSERT_COULOIR_")) - 1]
-		elif nom.begins_with("INSERT_BONUS_"):
-			allume = bonus_mult >= int(nom.trim_prefix("INSERT_BONUS_"))
-		elif nom.begins_with("INSERT_RAMPE_") or nom.begins_with("INSERT_RAMPEG_"):
-			var k := int(nom.right(1))
-			allume = rampes % 4 >= k
-			clignote = multibille or not allume
-		elif nom.begins_with("INSERT_LOCK_"):
-			var k2 := int(nom.trim_prefix("INSERT_LOCK_")) - 1
-			allume = k2 < trous.size() and trous[k2]["bille"] != null
-			clignote = not allume and not multibille
-		elif nom == "INSERT_JACKPOT":
-			clignote = multibille
-		elif nom == "INSERT_EXTRA":
-			allume = rampes % 4 == 3
-		elif nom == "INSERT_TIR":
-			allume = temps < fin_ball_save
-			clignote = allume and fin_ball_save - temps < 3.0
+			etat[0] = fmod(t * 0.8 + phase, 1.0) < 0.5
 		else:
-			clignote = true
+			etat = _etat_insert(nom)
 		var e := 0.08
-		if clignote:
+		if etat[1]:
 			e = 4.0 if clignote_vite else 0.08
-		elif allume:
+		elif etat[0]:
 			e = 4.0
 		m.emission_energy_multiplier = e
+
+
+func _etat_insert(nom: String) -> Array:
+	var allume := false
+	var clignote := false
+	if nom.begins_with("INSERT_CIBLE_"):
+		allume = cibles[int(nom.trim_prefix("INSERT_CIBLE_")) - 1]
+	elif nom.begins_with("INSERT_COULOIR_"):
+		allume = couloirs[int(nom.trim_prefix("INSERT_COULOIR_")) - 1]
+	elif nom.begins_with("INSERT_BONUS_"):
+		allume = bonus_mult >= int(nom.trim_prefix("INSERT_BONUS_"))
+	elif nom.begins_with("INSERT_RAMPE_") or nom.begins_with("INSERT_RAMPEG_"):
+		var k := int(nom.right(1))
+		allume = rampes % 4 >= k
+		clignote = multibille or not allume
+	elif nom.begins_with("INSERT_LOCK_"):
+		var k2 := int(nom.trim_prefix("INSERT_LOCK_")) - 1
+		allume = k2 < trous.size() and trous[k2]["bille"] != null
+		clignote = not allume and not multibille
+	elif nom == "INSERT_JACKPOT":
+		clignote = multibille
+	elif nom == "INSERT_EXTRA":
+		allume = rampes % 4 == 3
+	elif nom == "INSERT_TIR":
+		allume = temps < fin_ball_save
+		clignote = allume and fin_ball_save - temps < 3.0
+	else:
+		clignote = true
+	return [allume, clignote]

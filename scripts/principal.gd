@@ -1,8 +1,6 @@
 extends Node3D
 
-const SCENE_FLIPPER := preload("res://assets/modeles/flipper.glb")
-const SCRIPT_JEU := preload("res://scripts/jeu.gd")
-const SCRIPT_ECRAN := preload("res://scripts/ecran_dmd.gd")
+const TABLES := preload("res://scripts/tables.gd")
 const SCRIPT_SONS := preload("res://scripts/sons.gd")
 const SCRIPT_MENU := preload("res://scripts/menu.gd")
 const CENTRE_ORBITE := Vector3(0.0, 1.0, -0.05)
@@ -34,6 +32,9 @@ var vr_viewport: SubViewport
 var vr_laser: MeshInstance3D
 var vr_main_menu: XRController3D
 var vr_dernier_point := Vector2.ZERO
+var index_table := 0
+var lumieres_table: Array[Node] = []
+var manettes_vr := {}
 
 
 func _ready() -> void:
@@ -42,22 +43,11 @@ func _ready() -> void:
 	_creer_actions()
 	_creer_environnement()
 	_creer_salle()
-	table = SCENE_FLIPPER.instantiate()
-	add_child(table)
 	sons = SCRIPT_SONS.new()
 	sons.name = "Sons"
 	add_child(sons)
-	jeu = SCRIPT_JEU.new()
-	jeu.name = "Jeu"
-	jeu.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(jeu)
-	jeu.preparer(table, mode_mobile, sons)
-	ecran = SCRIPT_ECRAN.new()
-	ecran.name = "EcranDMD"
-	ecran.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(ecran)
-	ecran.preparer(table, jeu)
-	_creer_lumieres_plateau()
+	index_table = _table_demandee()
+	_charger_table(index_table)
 	mode_vr = _demarrer_vr()
 	if not mode_vr:
 		_creer_camera_bureau()
@@ -67,6 +57,64 @@ func _ready() -> void:
 		_fermer_menu()
 		transition_camera = 1.0
 		_captures()
+
+
+func _table_demandee() -> int:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--table="):
+			return TABLES.index_de(arg.trim_prefix("--table="))
+	var cfg := ConfigFile.new()
+	if cfg.load("user://options.cfg") == OK:
+		var i := int(cfg.get_value("options", "table", 0))
+		if TABLES.disponible(i):
+			return i
+	return 0
+
+
+func _charger_table(i: int) -> void:
+	if not TABLES.disponible(i):
+		i = 0
+	index_table = i
+	var info: Dictionary = TABLES.LISTE[i]
+	for n in [table, jeu, ecran]:
+		if n != null and is_instance_valid(n):
+			remove_child(n)
+			n.queue_free()
+	for l in lumieres_table:
+		if is_instance_valid(l):
+			l.queue_free()
+	lumieres_table.clear()
+	sons.charger_theme(String(info["sons"]))
+	var scene := load(String(info["modele"])) as PackedScene
+	table = scene.instantiate()
+	add_child(table)
+	jeu = load(String(info["regles"])).new()
+	jeu.name = "Jeu"
+	jeu.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(jeu)
+	jeu.manettes = manettes_vr
+	jeu.preparer(table, mode_mobile, sons)
+	jeu.entrees_actives = not menu_ouvert
+	ecran = load(String(info["ecran"])).new()
+	ecran.name = "EcranDMD"
+	ecran.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(ecran)
+	ecran.preparer(table, jeu)
+	_creer_lumieres_plateau()
+	if sonde:
+		sonde.update_mode = ReflectionProbe.UPDATE_ALWAYS
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: sonde.update_mode = ReflectionProbe.UPDATE_ONCE)
+
+
+func _sur_table_choisie(i: int) -> void:
+	if i != index_table and TABLES.disponible(i):
+		_charger_table(i)
+
+
+func _sur_changer_table() -> void:
+	get_tree().paused = false
+	_charger_table(index_table)
+	_ouvrir_menu("principal")
 
 
 func _ajouter_action(nom: String, touches: Array, boutons: Array, gauche_droite: int = -1) -> void:
@@ -115,6 +163,9 @@ func _creer_menu() -> void:
 	menu.recommencer.connect(_sur_recommencer)
 	menu.quitter.connect(func() -> void: get_tree().quit())
 	menu.options_changees.connect(_appliquer_options)
+	menu.table_choisie.connect(_sur_table_choisie)
+	menu.changer_table.connect(_sur_changer_table)
+	menu.index_table = index_table
 	if mode_vr:
 		_creer_menu_vr()
 	else:
@@ -399,17 +450,22 @@ func _creer_lumieres_plateau() -> void:
 		l.omni_range = 0.22
 		l.omni_attenuation = 1.6
 		add_child(l)
+		lumieres_table.append(l)
 		l.global_position = (m as Node3D).global_position + jeu.normale * 0.02
 		n += 1
-	for k in [1, 2]:
+	for k in range(1, 5):
 		var f := table.find_child("FLASHER_%d" % k, true, false) as Node3D
 		if f == null:
 			continue
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.2, 0.1) if k == 1 else Color(0.2, 0.4, 1.0)
+		var mf: StandardMaterial3D = null
+		if f is MeshInstance3D:
+			mf = (f as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+		l.light_color = mf.emission if mf else Color(1.0, 0.4, 0.2)
 		l.light_energy = 0.4
 		l.omni_range = 0.3
 		add_child(l)
+		lumieres_table.append(l)
 		l.global_position = f.global_position + jeu.normale * 0.05
 
 
@@ -450,7 +506,7 @@ func _demarrer_vr() -> bool:
 		c.add_child(_modele_manette())
 		c.button_pressed.connect(_sur_bouton_vr.bind(cote, true))
 		c.button_released.connect(_sur_bouton_vr.bind(cote, false))
-		jeu.manettes[cote] = c
+		manettes_vr[cote] = c
 		if cote == "D":
 			vr_main_menu = c
 	return true
@@ -491,7 +547,7 @@ func _sur_bouton_vr(nom: String, cote: String, appuye: bool) -> void:
 
 
 func _captures() -> void:
-	var dossier := ProjectSettings.globalize_path("res://captures_godot")
+	var dossier := ProjectSettings.globalize_path("res://captures_godot").path_join(String(TABLES.LISTE[index_table]["id"]))
 	DirAccess.make_dir_recursive_absolute(dossier)
 	var ignore := FileAccess.open(dossier.path_join(".gdignore"), FileAccess.WRITE)
 	if ignore:

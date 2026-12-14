@@ -40,9 +40,21 @@ func preparer(table: Node3D, j) -> void:
 	jeu.evenement.connect(_sur_evenement)
 
 
+func _durees_table() -> Dictionary:
+	return {}
+
+
+func _anim_table(_t: float, _type: String, _texte: String, _c: Color, _valeur: int) -> bool:
+	return false
+
+
+func _fond_jeu() -> void:
+	_champ_etoiles(6.0, 0.18)
+
+
 func _sur_evenement(type: String, texte: String, couleur: Color, valeur: int) -> void:
-	var a := {"type": type, "texte": texte, "couleur": couleur, "valeur": valeur, "duree": DUREES.get(type, 1.6)}
-	var prioritaire := type in ["multibille", "jackpot", "game_over"]
+	var a := {"type": type, "texte": texte, "couleur": couleur, "valeur": valeur, "duree": _durees_table().get(type, DUREES.get(type, 1.6))}
+	var prioritaire := type in ["multibille", "jackpot", "game_over", "mode"]
 	if anim.is_empty() or prioritaire:
 		_lancer(a)
 	elif file.size() < 3:
@@ -159,7 +171,7 @@ func _champ_etoiles(vitesse: float, intensite: float) -> void:
 
 
 func _dessiner_jeu() -> void:
-	_champ_etoiles(6.0, 0.18)
+	_fond_jeu()
 	_texte("JOUEUR 1", 2, 1, AMBRE_CLAIR)
 	var b := "BALLE %d" % mini(jeu.balle, 3)
 	_texte(b, L - 2 - _largeur(b), 1, AMBRE_CLAIR)
@@ -246,7 +258,8 @@ func _dessiner_animation(t: float) -> void:
 		"cibles":
 			_anim_cibles(t, texte, c)
 		_:
-			_anim_texte(t, texte, c)
+			if not _anim_table(t, type, texte, c, valeur):
+				_anim_texte(t, texte, c)
 
 
 func _anim_texte(t: float, texte: String, c: Color) -> void:

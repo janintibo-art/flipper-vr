@@ -5,15 +5,25 @@ signal reprendre
 signal recommencer
 signal quitter
 signal options_changees(options: Dictionary)
+signal table_choisie(index: int)
+signal changer_table
 
+const TABLES := preload("res://scripts/tables.gd")
 const LOGO := preload("res://assets/interface/logo.png")
 const POLICE := preload("res://assets/polices/Inter-SemiBold.otf")
 const POLICE_TITRE := preload("res://assets/polices/InterDisplay-BlackItalic.otf")
 const FICHIER_OPTIONS := "user://options.cfg"
-const VERSION := "v0.5"
+const VERSION := "v0.6"
 
 var mode := "principal"
-var options := {"musique": 0.8, "effets": 0.9, "qualite": 1}
+var options := {"musique": 0.8, "effets": 0.9, "qualite": 1, "table": 0}
+var index_table := 0
+var carte_table: HBoxContainer
+var image_table: TextureRect
+var nom_table: Label
+var accroche_table: Label
+var numero_table: Label
+var bouton_jouer: Button
 var boites_boutons: VBoxContainer
 var boites_options: VBoxContainer
 var titre_section: Label
@@ -34,7 +44,7 @@ func _ready() -> void:
 func _creer_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = POLICE
-	t.default_font_size = 30
+	t.default_font_size = 26
 	var normal := _boite(Color(0.05, 0.03, 0.09, 0.82), Color(1.0, 0.5, 0.15, 0.55), 2)
 	var survol := _boite(Color(0.25, 0.08, 0.2, 0.92), Color(1.0, 0.72, 0.3, 1.0), 3)
 	survol.shadow_color = Color(1.0, 0.4, 0.1, 0.45)
@@ -75,8 +85,8 @@ func _boite(fond: Color, bord: Color, epaisseur: int) -> StyleBoxFlat:
 	s.set_corner_radius_all(12)
 	s.content_margin_left = 28
 	s.content_margin_right = 28
-	s.content_margin_top = 12
-	s.content_margin_bottom = 12
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
 	return s
 
 
@@ -99,15 +109,15 @@ func _construire() -> void:
 	var marge := MarginContainer.new()
 	marge.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for cote in ["left", "right", "top", "bottom"]:
-		marge.add_theme_constant_override("margin_" + cote, 60 if cote != "left" else 90)
+		marge.add_theme_constant_override("margin_" + cote, 36 if cote != "left" else 80)
 	add_child(marge)
 	var colonne := VBoxContainer.new()
-	colonne.add_theme_constant_override("separation", 18)
+	colonne.add_theme_constant_override("separation", 12)
 	colonne.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	marge.add_child(colonne)
 	var logo := TextureRect.new()
 	logo.texture = LOGO
-	logo.custom_minimum_size = Vector2(680, 340)
+	logo.custom_minimum_size = Vector2(400, 190)
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	colonne.add_child(logo)
@@ -116,6 +126,7 @@ func _construire() -> void:
 	titre_section.add_theme_font_size_override("font_size", 40)
 	titre_section.add_theme_color_override("font_color", Color(1.0, 0.55, 0.2))
 	colonne.add_child(titre_section)
+	_construire_carte_table(colonne)
 	boites_boutons = VBoxContainer.new()
 	boites_boutons.add_theme_constant_override("separation", 14)
 	colonne.add_child(boites_boutons)
@@ -136,11 +147,75 @@ func _construire() -> void:
 func _bouton(texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(440, 66)
+	b.custom_minimum_size = Vector2(420, 56)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(action)
 	boites_boutons.add_child(b)
 	return b
+
+
+func _construire_carte_table(colonne: VBoxContainer) -> void:
+	carte_table = HBoxContainer.new()
+	carte_table.add_theme_constant_override("separation", 14)
+	colonne.add_child(carte_table)
+	var gauche := Button.new()
+	gauche.text = "<"
+	gauche.custom_minimum_size = Vector2(56, 200)
+	gauche.pressed.connect(func() -> void: _choisir_table(index_table - 1))
+	carte_table.add_child(gauche)
+	var infos := VBoxContainer.new()
+	infos.add_theme_constant_override("separation", 4)
+	carte_table.add_child(infos)
+	image_table = TextureRect.new()
+	image_table.custom_minimum_size = Vector2(336, 189)
+	image_table.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image_table.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	infos.add_child(image_table)
+	nom_table = Label.new()
+	nom_table.add_theme_font_override("font", POLICE_TITRE)
+	nom_table.add_theme_font_size_override("font_size", 30)
+	infos.add_child(nom_table)
+	accroche_table = Label.new()
+	accroche_table.add_theme_font_size_override("font_size", 17)
+	accroche_table.add_theme_color_override("font_color", Color(0.85, 0.78, 0.86))
+	infos.add_child(accroche_table)
+	numero_table = Label.new()
+	numero_table.add_theme_font_size_override("font_size", 15)
+	numero_table.add_theme_color_override("font_color", Color(0.65, 0.6, 0.7))
+	infos.add_child(numero_table)
+	var droite := Button.new()
+	droite.text = ">"
+	droite.custom_minimum_size = Vector2(56, 200)
+	droite.pressed.connect(func() -> void: _choisir_table(index_table + 1))
+	carte_table.add_child(droite)
+
+
+func _choisir_table(i: int) -> void:
+	var n := TABLES.LISTE.size()
+	index_table = posmod(i, n)
+	_maj_carte_table()
+	if TABLES.disponible(index_table):
+		options["table"] = index_table
+		_sauver_options()
+		table_choisie.emit(index_table)
+
+
+func _maj_carte_table() -> void:
+	if carte_table == null:
+		return
+	var info: Dictionary = TABLES.LISTE[index_table]
+	var dispo := TABLES.disponible(index_table)
+	var couleur: Color = info.get("couleur", Color(0.5, 0.5, 0.55))
+	nom_table.text = String(info["nom"])
+	nom_table.add_theme_color_override("font_color", couleur if dispo else Color(0.5, 0.5, 0.55))
+	accroche_table.text = String(info["accroche"])
+	numero_table.text = "TABLE %d / %d" % [index_table + 1, TABLES.LISTE.size()]
+	var chemin := String(info.get("apercu", ""))
+	image_table.texture = load(chemin) if chemin != "" and ResourceLoader.exists(chemin) else null
+	image_table.modulate = Color.WHITE if dispo else Color(0.3, 0.3, 0.35)
+	if bouton_jouer:
+		bouton_jouer.disabled = not dispo
+		bouton_jouer.text = "JOUER" if dispo else "BIENTÔT DISPONIBLE"
 
 
 func _ligne_option(texte: String, controle: Control) -> void:
@@ -177,7 +252,7 @@ func _construire_options() -> void:
 	_ligne_option("Graphismes", choix_qualite)
 	var retour := Button.new()
 	retour.text = "RETOUR"
-	retour.custom_minimum_size = Vector2(440, 66)
+	retour.custom_minimum_size = Vector2(420, 56)
 	retour.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	retour.pressed.connect(func() -> void: afficher(mode))
 	boites_options.add_child(retour)
@@ -211,15 +286,20 @@ func afficher(nouveau_mode: String) -> void:
 	for enfant in boites_boutons.get_children():
 		enfant.queue_free()
 	var premier: Button
+	carte_table.visible = mode == "principal"
+	titre_section.visible = mode != "principal"
 	if mode == "principal":
 		titre_section.text = ""
-		premier = _bouton("JOUER", func() -> void: jouer.emit())
+		bouton_jouer = _bouton("JOUER", func() -> void: jouer.emit())
+		premier = bouton_jouer
+		_maj_carte_table()
 		_bouton("OPTIONS", _afficher_options)
 		_bouton("QUITTER", func() -> void: quitter.emit())
 	else:
 		titre_section.text = "PAUSE"
 		premier = _bouton("REPRENDRE", func() -> void: reprendre.emit())
 		_bouton("NOUVELLE PARTIE", func() -> void: recommencer.emit())
+		_bouton("CHANGER DE TABLE", func() -> void: changer_table.emit())
 		_bouton("OPTIONS", _afficher_options)
 		_bouton("QUITTER", func() -> void: quitter.emit())
 	premier.call_deferred("grab_focus")
@@ -227,6 +307,8 @@ func afficher(nouveau_mode: String) -> void:
 
 func _afficher_options() -> void:
 	titre_section.text = "OPTIONS"
+	titre_section.visible = true
+	carte_table.visible = false
 	boites_boutons.visible = false
 	boites_options.visible = true
 	curseur_musique.call_deferred("grab_focus")

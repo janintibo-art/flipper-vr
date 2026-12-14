@@ -8,9 +8,16 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 if DOSSIER not in sys.path:
     sys.path.insert(0, DOSSIER)
 
+import importlib
 import generer_flipper as gf
 
 SORTIE = os.path.join(gf.RACINE, "captures")
+TABLE = gf
+TEINTES_DEFAUT = {
+    "vitre": ((1.0, 1.0, 1.0), 0.03),
+    "rampe_acrylique": ((0.82, 0.92, 1.0), 0.06),
+    "rampe_ambre": ((1.0, 0.78, 0.45), 0.06),
+}
 
 VUES = {
     "1_ensemble": ((-1.85, -2.45, 1.62), (0.0, 0.05, 1.02), 35),
@@ -164,14 +171,14 @@ def eclairage():
     lumiere("APPOINT", "AREA", (-2.2, -1.6, 1.6), 25, (1.0, 0.85, 0.7), taille=1.5, cible=(0, 0, 1.0))
     P = bpy.data.objects["PLATEAU"]
     bpy.context.view_layer.update()
-    for nom, x, y, coul in gf.LUMIERES:
+    for nom, x, y, coul in getattr(TABLE, "LUMIERES", gf.LUMIERES):
         e = bpy.data.objects[nom]
         lumiere("L_" + nom, "POINT", e.matrix_world.translation, 0.9, coul, taille=0.01)
     for k in (1, 2):
         f = bpy.data.objects["FLASHER_%d" % k]
-        lumiere("L_FLASH_%d" % k, "POINT", f.matrix_world.translation + Vector((0, 0, 0.05)), 0.6,
-                (1.0, 0.2, 0.1) if k == 1 else (0.2, 0.4, 1.0), taille=0.01)
-    bille = bpy.data.materials.get("chrome")
+        coul = tuple(f.active_material.diffuse_color)[:3] if f.active_material else (1.0, 0.4, 0.2)
+        lumiere("L_FLASH_%d" % k, "POINT", f.matrix_world.translation + Vector((0, 0, 0.05)), 0.6, coul, taille=0.01)
+    bille = gf.mat("bille_chrome", (0.92, 0.92, 0.94), metal=1.0, rugo=0.05)
     me = bpy.data.meshes.new("BILLE")
     import bmesh
     bm = bmesh.new()
@@ -189,13 +196,12 @@ def eclairage():
 
 
 def rendre(echantillons=64, largeur=1280, hauteur=720, vues=None):
-    gf.construire()
+    TABLE.construire()
     for o in bpy.data.objects:
         if o.name.startswith("COL_"):
             o.hide_render = True
-    transparent_cycles("vitre", (1.0, 1.0, 1.0), 0.03)
-    transparent_cycles("rampe_acrylique", (0.82, 0.92, 1.0), 0.06)
-    transparent_cycles("rampe_ambre", (1.0, 0.78, 0.45), 0.06)
+    for nom, (teinte, reflet) in getattr(TABLE, "TEINTES_TRANSPARENTS", TEINTES_DEFAUT).items():
+        transparent_cycles(nom, teinte, reflet)
     decor()
     eclairage()
     sc = bpy.context.scene
@@ -229,4 +235,7 @@ def rendre(echantillons=64, largeur=1280, hauteur=720, vues=None):
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     n = int(args[0]) if args else 64
-    rendre(echantillons=n)
+    if len(args) > 1 and args[1] != "stellar":
+        TABLE = importlib.import_module("generer_" + args[1])
+        SORTIE = os.path.join(gf.RACINE, "captures", args[1])
+    rendre(echantillons=n, vues=args[2].split(",") if len(args) > 2 else None)

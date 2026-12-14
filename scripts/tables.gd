@@ -1,0 +1,45 @@
+extends RefCounted
+
+const LISTE := [
+	{
+		"id": "stellar",
+		"nom": "STELLAR FORGE",
+		"accroche": "Forge d'étoiles, rampes et multibille cosmique",
+		"modele": "res://assets/modeles/flipper.glb",
+		"regles": "res://scripts/jeu.gd",
+		"ecran": "res://scripts/ecran_dmd.gd",
+		"sons": "",
+		"apercu": "res://assets/interface/tables/stellar.jpg",
+		"couleur": Color(1.0, 0.5, 0.15),
+	},
+	{
+		"id": "pirate",
+		"nom": "L'OR DU KRAKEN",
+		"accroche": "Galion, coffre au trésor, canons et abordage",
+		"modele": "res://assets/modeles/pirate.glb",
+		"regles": "res://scripts/tables/pirate/regles_pirate.gd",
+		"ecran": "res://scripts/tables/pirate/ecran_pirate.gd",
+		"sons": "pirate",
+		"apercu": "res://assets/interface/tables/pirate.jpg",
+		"couleur": Color(0.95, 0.75, 0.3),
+	},
+	{"id": "table_3", "nom": "TABLE 3", "accroche": "Bientôt disponible"},
+	{"id": "table_4", "nom": "TABLE 4", "accroche": "Bientôt disponible"},
+	{"id": "table_5", "nom": "TABLE 5", "accroche": "Bientôt disponible"},
+	{"id": "table_6", "nom": "TABLE 6", "accroche": "Bientôt disponible"},
+	{"id": "table_7", "nom": "TABLE 7", "accroche": "Bientôt disponible"},
+	{"id": "table_8", "nom": "TABLE 8", "accroche": "Bientôt disponible"},
+	{"id": "table_9", "nom": "TABLE 9", "accroche": "Bientôt disponible"},
+	{"id": "table_10", "nom": "TABLE 10", "accroche": "Bientôt disponible"},
+]
+
+
+static func disponible(i: int) -> bool:
+	return i >= 0 and i < LISTE.size() and LISTE[i].has("modele")
+
+
+static func index_de(id: String) -> int:
+	for i in LISTE.size():
+		if LISTE[i]["id"] == id:
+			return i
+	return 0

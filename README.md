@@ -46,3 +46,22 @@ VR : gâchette ou grip gauche/droit pour les battes, A (main droite) pour le lan
 - `outils/preparer_images.py captures/2_joueur.png` : produit `assets/interface/` (logo, icônes, .ico, écran de démarrage) et les images de l'installateur dans `installateur/`.
 - `scripts/menu.gd` : menu principal (JOUER, OPTIONS, QUITTER) et menu pause (Échap ou bouton menu de la manette VR). Options enregistrées dans `user://options.cfg`.
 - `installateur/stellar_forge.iss` : installateur Inno Setup, construit par la CI (artefact `stellar_forge_installateur`).
+
+## Tables (v0.6)
+Le menu principal propose 10 emplacements de tables (flèches < et >). Le catalogue est dans `scripts/tables.gd`.
+
+| Table | Modèle | Règles | Écran | Sons |
+|---|---|---|---|---|
+| Stellar Forge | `blender/generer_flipper.py` -> `assets/modeles/flipper.glb` | `scripts/jeu.gd` | `scripts/ecran_dmd.gd` | `assets/sons/` |
+| L'Or du Kraken | `blender/generer_pirate.py` -> `assets/modeles/pirate.glb` | `scripts/tables/pirate/regles_pirate.gd` | `scripts/tables/pirate/ecran_pirate.gd` | `assets/sons/pirate/` (`outils/generer_sons_pirate.py`) |
+
+Ajouter une table : un script Blender qui réutilise les outils de `generer_flipper.py`, un script de règles qui hérite de `jeu.gd`, un écran qui hérite de `ecran_dmd.gd`, un dossier de sons (les sons absents reprennent ceux de `assets/sons/`), puis une entrée dans `scripts/tables.gd`.
+
+Rendus : `python3 blender/rendu_captures.py -- 48 pirate` (images dans `captures/pirate/`).
+
+### Règles de L'Or du Kraken
+- 3 canons (cibles tombantes) : les baisser ouvre la CALE. Bille dans la cale = LOCK. 2 locks = ABORDAGE (multibille 3 billes).
+- Pendant l'abordage : rampes = JACKPOT, puis coffre = SUPER JACKPOT.
+- Les 3 cibles de la carte ouvrent le COFFRE (trésor au hasard) et rallument le KICKBACK du couloir gauche.
+- Lettres K-R-A-K-E-N : rampe droite, rampe gauche, orbite, 15 tours de spinner, couloirs C-A-P, 3 canons. Les 6 lettres = mode KRAKEN (points x2 pendant 30 s).
+- Batte supplémentaire en haut à droite (bouton droit).

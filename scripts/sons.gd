@@ -4,6 +4,7 @@ const NOMS := [
 	"batte_haut", "batte_bas", "bumper", "sling", "cible", "cibles", "lanceur", "trou",
 	"ejection", "spinner", "couloir", "roulement", "rampe", "lock", "multibille", "jackpot",
 	"bille_perdue", "extra_ball", "ball_save", "demarrage", "game_over", "bonus_tick", "musique",
+	"canon", "coffre", "tombante", "tombantes", "kraken", "abordage", "kickback", "tresor",
 ]
 const NB_VOIX_3D := 16
 const NB_VOIX_2D := 4
@@ -40,16 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_bus("Musique")
 	_bus("Effets")
-	for nom in NOMS:
-		var chemin := "res://assets/sons/%s.wav" % nom
-		if ResourceLoader.exists(chemin):
-			flux[nom] = load(chemin)
-	for nom in ["roulement", "musique"]:
-		var w := flux.get(nom) as AudioStreamWAV
-		if w:
-			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			w.loop_begin = 0
-			w.loop_end = int(w.get_length() * w.mix_rate)
+	_charger_flux("")
 	for i in NB_VOIX_3D:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 1.6
@@ -68,6 +60,34 @@ func _ready() -> void:
 	musique.volume_db = volume_musique
 	musique.bus = &"Musique"
 	add_child(musique)
+
+
+func _charger_flux(dossier: String) -> void:
+	flux.clear()
+	for nom in NOMS:
+		var chemins := ["res://assets/sons/%s.wav" % nom]
+		if dossier != "":
+			chemins.push_front("res://assets/sons/%s/%s.wav" % [dossier, nom])
+		for chemin in chemins:
+			if ResourceLoader.exists(chemin):
+				flux[nom] = load(chemin)
+				break
+	for nom in ["roulement", "musique"]:
+		var w := flux.get(nom) as AudioStreamWAV
+		if w:
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_begin = 0
+			w.loop_end = int(w.get_length() * w.mix_rate)
+
+
+func charger_theme(dossier: String) -> void:
+	var jouait := musique != null and musique.playing
+	_charger_flux(dossier)
+	if musique:
+		musique.stop()
+		musique.stream = flux.get("musique")
+		if jouait:
+			musique.play()
 
 
 func demarrer_musique() -> void:

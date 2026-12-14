@@ -53,8 +53,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
-          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture
-          ls -la captures_godot
+          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=stellar
+          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=pirate
+          ls -laR captures_godot
 
       - name: Publier les captures
         if: always()
