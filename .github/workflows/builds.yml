@@ -134,3 +134,34 @@ jobs:
         with:
           name: flipper_vr_quest
           path: builds/quest/flipper_vr.apk
+
+  installateur:
+    needs: builds
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Recuperer les exe Windows
+        uses: actions/download-artifact@v4
+        with:
+          name: flipper_vr_windows
+          path: builds
+
+      - name: Compiler l'installateur
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse builds | Select-Object FullName
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installateur\stellar_forge.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publier l'installateur
+        uses: actions/upload-artifact@v4
+        with:
+          name: stellar_forge_installateur
+          path: builds/installateur/*.exe

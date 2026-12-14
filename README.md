@@ -40,3 +40,9 @@ PC : Shift gauche / Shift droit (ou flèches) pour les battes, Espace pour le la
 VR : gâchette ou grip gauche/droit pour les battes, A (main droite) pour le lanceur, X/B/Y pour démarrer.
 
 `flipper_vr.exe` démarre en VR si un casque OpenXR est branché, sinon en mode bureau. `flipper_vr_bureau.exe` ne lance jamais la VR.
+
+## Logo, icône, menu et installateur (v0.5)
+- `blender/rendu_logo.py` : rendu Cycles du logo et de l'icône (dans `captures/logo_brut/`).
+- `outils/preparer_images.py captures/2_joueur.png` : produit `assets/interface/` (logo, icônes, .ico, écran de démarrage) et les images de l'installateur dans `installateur/`.
+- `scripts/menu.gd` : menu principal (JOUER, OPTIONS, QUITTER) et menu pause (Échap ou bouton menu de la manette VR). Options enregistrées dans `user://options.cfg`.
+- `installateur/stellar_forge.iss` : installateur Inno Setup, construit par la CI (artefact `stellar_forge_installateur`).

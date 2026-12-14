@@ -19,7 +19,27 @@ var fin_attenuation := 0.0
 var temps := 0.0
 
 
+func _bus(nom: String) -> void:
+	if AudioServer.get_bus_index(nom) == -1:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, nom)
+		AudioServer.set_bus_send(i, "Master")
+
+
+func regler_volumes(v_musique: float, v_effets: float) -> void:
+	for paire in [["Musique", v_musique], ["Effets", v_effets]]:
+		var i := AudioServer.get_bus_index(paire[0])
+		if i >= 0:
+			var v: float = paire[1]
+			AudioServer.set_bus_mute(i, v <= 0.001)
+			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_bus("Musique")
+	_bus("Effets")
 	for nom in NOMS:
 		var chemin := "res://assets/sons/%s.wav" % nom
 		if ResourceLoader.exists(chemin):
@@ -35,15 +55,18 @@ func _ready() -> void:
 		p.unit_size = 1.6
 		p.max_distance = 12.0
 		p.attenuation_filter_cutoff_hz = 20500.0
+		p.bus = &"Effets"
 		add_child(p)
 		voix_3d.append(p)
 	for i in NB_VOIX_2D:
 		var p2 := AudioStreamPlayer.new()
+		p2.bus = &"Effets"
 		add_child(p2)
 		voix_2d.append(p2)
 	musique = AudioStreamPlayer.new()
 	musique.stream = flux.get("musique")
 	musique.volume_db = volume_musique
+	musique.bus = &"Musique"
 	add_child(musique)
 
 
@@ -79,6 +102,7 @@ func creer_roulement(parent: Node3D) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = flux.get("roulement")
 	p.unit_size = 1.2
+	p.bus = &"Effets"
 	p.volume_db = -60.0
 	parent.add_child(p)
 	if p.stream:

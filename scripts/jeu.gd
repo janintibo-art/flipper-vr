@@ -54,6 +54,7 @@ var manettes := {}
 var vr_batte := {"G": false, "D": false}
 var vr_lanceur := false
 var temps := 0.0
+var entrees_actives := true
 var chapeaux := []
 var bumpers_pos := []
 var flashers := []
@@ -285,7 +286,7 @@ func _servir_bille(auto: bool) -> void:
 	var b := _creer_bille()
 	b.global_position = depart
 	if auto:
-		await get_tree().create_timer(0.6).timeout
+		await get_tree().create_timer(0.6, false).timeout
 		if is_instance_valid(b) and b.global_position.distance_to(depart) < 0.06:
 			b.linear_velocity = dir_haut * randf_range(3.9, 4.4)
 			_son("lanceur", depart, -2.0)
@@ -356,6 +357,8 @@ func _bille_au_lanceur() -> RigidBody3D:
 
 
 func _batte_active(cote: String) -> bool:
+	if not entrees_actives:
+		return false
 	var action := "batte_gauche" if cote == "G" else "batte_droite"
 	return Input.is_action_pressed(action) or bool(vr_batte[cote])
 
@@ -396,7 +399,7 @@ func _maj_battes(delta: float) -> void:
 
 
 func _maj_lanceur(delta: float) -> void:
-	var tire := Input.is_action_pressed("lanceur") or vr_lanceur
+	var tire := entrees_actives and (Input.is_action_pressed("lanceur") or vr_lanceur)
 	if tire:
 		tirage = minf(1.0, tirage + delta * 1.4)
 	elif tirage > 0.0:
@@ -459,16 +462,16 @@ func _bille_perdue(b: RigidBody3D) -> void:
 	_son("bille_perdue", bas, -4.0)
 	_jingle("bille_perdue", -6.0, 2.0)
 	if not en_jeu:
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.0, false).timeout
 		_servir_bille(false)
 		return
 	var bonus := (rampes_balle * 5000 + cibles_balle * 2000 + spins_balle * 100 + 1000) * bonus_mult
 	score += bonus
 	_annoncer("bonus", "BONUS", Color(1.0, 0.75, 0.2), bonus)
 	for k in 10:
-		await get_tree().create_timer(0.16).timeout
+		await get_tree().create_timer(0.16, false).timeout
 		_jingle("bonus_tick", -10.0, 0.5)
-	await get_tree().create_timer(0.8).timeout
+	await get_tree().create_timer(0.8, false).timeout
 	bonus_mult = 1
 	balle += 1
 	_nouvelle_balle_stats()
@@ -496,11 +499,11 @@ func _capturer(b: RigidBody3D, t: Dictionary) -> void:
 		_annoncer("jackpot", "SUPER JACKPOT", Color(1.0, 0.8, 0.15), 100000)
 		_ajouter_score(100000)
 		_jingle("jackpot", -2.0, 2.0)
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.0, false).timeout
 		_ejecter(b, t)
 		return
 	if t["bille"] != null or not en_jeu:
-		await get_tree().create_timer(0.7).timeout
+		await get_tree().create_timer(0.7, false).timeout
 		_ejecter(b, t)
 		return
 	t["bille"] = b
@@ -508,7 +511,7 @@ func _capturer(b: RigidBody3D, t: Dictionary) -> void:
 	if locks < 2:
 		_annoncer("lock", "LOCK %d" % i, Color(0.2, 1.0, 0.9), locks)
 		_jingle("lock", -3.0, 1.8)
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, false).timeout
 		_servir_bille(false)
 		return
 	locks = 0
@@ -517,14 +520,14 @@ func _capturer(b: RigidBody3D, t: Dictionary) -> void:
 	_jingle("multibille", 0.0, 3.5)
 	_flash(flashers[0] if flashers.size() > 0 else null, 3.0)
 	_flash(flashers[1] if flashers.size() > 1 else null, 3.0)
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(2.2, false).timeout
 	fin_ball_save = temps + DUREE_BALL_SAVE
 	for tt in trous:
 		if tt["bille"] != null:
 			var bb: RigidBody3D = tt["bille"]
 			tt["bille"] = null
 			_ejecter(bb, tt)
-			await get_tree().create_timer(0.35).timeout
+			await get_tree().create_timer(0.35, false).timeout
 	_servir_bille(true)
 
 

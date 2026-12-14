@@ -4,6 +4,8 @@ const SCENE_FLIPPER := preload("res://assets/modeles/flipper.glb")
 const SCRIPT_JEU := preload("res://scripts/jeu.gd")
 const SCRIPT_ECRAN := preload("res://scripts/ecran_dmd.gd")
 const SCRIPT_SONS := preload("res://scripts/sons.gd")
+const SCRIPT_MENU := preload("res://scripts/menu.gd")
+const CENTRE_ORBITE := Vector3(0.0, 1.0, -0.05)
 
 const VUES := [
 	[Vector3(0.0, 1.62, 1.12), Vector3(0.0, 0.90, 0.02), 45.0],
@@ -20,9 +22,22 @@ var mode_vr := false
 var mode_mobile := false
 var camera_bureau: Camera3D
 var vue_actuelle := 0
+var env: Environment
+var spot: SpotLight3D
+var sonde: ReflectionProbe
+var menu
+var menu_ouvert := true
+var transition_camera := 1.0
+var temps := 0.0
+var vr_ecran_menu: MeshInstance3D
+var vr_viewport: SubViewport
+var vr_laser: MeshInstance3D
+var vr_main_menu: XRController3D
+var vr_dernier_point := Vector2.ZERO
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	mode_mobile = RenderingServer.get_current_rendering_method() != "forward_plus"
 	_creer_actions()
 	_creer_environnement()
@@ -34,17 +49,23 @@ func _ready() -> void:
 	add_child(sons)
 	jeu = SCRIPT_JEU.new()
 	jeu.name = "Jeu"
+	jeu.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(jeu)
 	jeu.preparer(table, mode_mobile, sons)
 	ecran = SCRIPT_ECRAN.new()
 	ecran.name = "EcranDMD"
+	ecran.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(ecran)
 	ecran.preparer(table, jeu)
 	_creer_lumieres_plateau()
 	mode_vr = _demarrer_vr()
 	if not mode_vr:
 		_creer_camera_bureau()
+	_creer_menu()
+	sons.demarrer_musique()
 	if "--capture" in OS.get_cmdline_user_args():
+		_fermer_menu()
+		transition_camera = 1.0
 		_captures()
 
 
@@ -77,16 +98,187 @@ func _creer_actions() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("depart"):
+	if event.is_action_pressed("quitter"):
+		_basculer_pause()
+	elif menu_ouvert:
+		return
+	elif event.is_action_pressed("depart"):
 		jeu.demarrer_partie()
 	elif event.is_action_pressed("vue") and camera_bureau:
 		_appliquer_vue(vue_actuelle + 1)
-	elif event.is_action_pressed("quitter"):
-		get_tree().quit()
+
+
+func _creer_menu() -> void:
+	menu = SCRIPT_MENU.new()
+	menu.jouer.connect(_sur_jouer)
+	menu.reprendre.connect(_fermer_menu)
+	menu.recommencer.connect(_sur_recommencer)
+	menu.quitter.connect(func() -> void: get_tree().quit())
+	menu.options_changees.connect(_appliquer_options)
+	if mode_vr:
+		_creer_menu_vr()
+	else:
+		var calque := CanvasLayer.new()
+		calque.layer = 10
+		add_child(calque)
+		calque.add_child(menu)
+	_appliquer_options(menu.options)
+	_ouvrir_menu("principal")
+
+
+func _ouvrir_menu(mode_menu: String) -> void:
+	menu_ouvert = true
+	jeu.entrees_actives = false
+	menu.afficher(mode_menu)
+	if vr_ecran_menu:
+		vr_ecran_menu.visible = true
+		vr_laser.visible = true
+	if mode_menu == "pause":
+		get_tree().paused = true
+
+
+func _fermer_menu() -> void:
+	menu_ouvert = false
+	menu.visible = false
+	get_tree().paused = false
+	jeu.entrees_actives = true
+	if vr_ecran_menu:
+		vr_ecran_menu.visible = false
+		vr_laser.visible = false
+	if camera_bureau:
+		transition_camera = 0.0
+
+
+func _sur_jouer() -> void:
+	_fermer_menu()
+	jeu.demarrer_partie()
+
+
+func _sur_recommencer() -> void:
+	_fermer_menu()
+	jeu.en_jeu = false
+	jeu.fin_partie_bloquee = 0.0
+	jeu.demarrer_partie()
+
+
+func _basculer_pause() -> void:
+	if not menu_ouvert:
+		_ouvrir_menu("pause")
+	elif menu.en_options():
+		menu.afficher(menu.mode)
+	elif menu.mode == "pause":
+		_fermer_menu()
+
+
+func _appliquer_options(options: Dictionary) -> void:
+	sons.regler_volumes(float(options["musique"]), float(options["effets"]))
+	var haute := int(options["qualite"]) == 1 and not mode_mobile
+	if env:
+		env.ssao_enabled = haute
+		env.ssr_enabled = haute
+		env.ssil_enabled = haute
+	if spot:
+		spot.shadow_enabled = haute
+	get_viewport().msaa_3d = Viewport.MSAA_4X if haute else Viewport.MSAA_2X
+
+
+func _process(delta: float) -> void:
+	temps += delta
+	if camera_bureau and menu_ouvert and menu.mode == "principal":
+		var a := temps * 0.12
+		var pos := CENTRE_ORBITE + Vector3(sin(a) * 2.3, 0.55 + sin(temps * 0.21) * 0.15, cos(a) * 2.3)
+		camera_bureau.fov = 40.0
+		camera_bureau.look_at_from_position(pos, CENTRE_ORBITE + Vector3(0.35, 0.05, 0.0), Vector3.UP)
+	elif camera_bureau and transition_camera < 1.0:
+		transition_camera = minf(1.0, transition_camera + delta * 1.2)
+		var v: Array = VUES[vue_actuelle]
+		var cible_pos: Vector3 = v[0]
+		var cible_vise: Vector3 = v[1]
+		var t := smoothstep(0.0, 1.0, transition_camera)
+		var depart := camera_bureau.global_position
+		camera_bureau.global_position = depart.lerp(cible_pos, t)
+		camera_bureau.look_at(cible_vise, Vector3.UP)
+		camera_bureau.fov = lerpf(camera_bureau.fov, v[2], t)
+	if vr_ecran_menu and vr_ecran_menu.visible:
+		_maj_laser_vr()
+
+
+func _creer_menu_vr() -> void:
+	vr_viewport = SubViewport.new()
+	vr_viewport.size = Vector2i(1600, 1000)
+	vr_viewport.transparent_bg = true
+	vr_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vr_viewport.gui_embed_subwindows = true
+	vr_viewport.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(vr_viewport)
+	vr_viewport.add_child(menu)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.2, 0.75)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = vr_viewport.get_texture()
+	vr_ecran_menu = MeshInstance3D.new()
+	vr_ecran_menu.mesh = quad
+	vr_ecran_menu.material_override = m
+	vr_ecran_menu.position = Vector3(0.0, 1.55, 0.25)
+	vr_ecran_menu.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
+	add_child(vr_ecran_menu)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.002
+	cyl.bottom_radius = 0.002
+	cyl.height = 1.0
+	var ml := StandardMaterial3D.new()
+	ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ml.albedo_color = Color(1.0, 0.5, 0.15)
+	vr_laser = MeshInstance3D.new()
+	vr_laser.mesh = cyl
+	vr_laser.material_override = ml
+	add_child(vr_laser)
+
+
+func _maj_laser_vr() -> void:
+	if vr_main_menu == null:
+		return
+	var origine := vr_main_menu.global_position
+	var direction := -vr_main_menu.global_transform.basis.z
+	var plan_t := vr_ecran_menu.global_transform
+	var normale_plan := plan_t.basis.z.normalized()
+	var denom := direction.dot(normale_plan)
+	var longueur := 2.0
+	if absf(denom) > 0.0001:
+		var d := (plan_t.origin - origine).dot(normale_plan) / denom
+		if d > 0.0:
+			longueur = d
+			var local := plan_t.affine_inverse() * (origine + direction * d)
+			var uv := Vector2(local.x / 1.2 + 0.5, 0.5 - local.y / 0.75)
+			if uv.x >= 0.0 and uv.x <= 1.0 and uv.y >= 0.0 and uv.y <= 1.0:
+				vr_dernier_point = uv * Vector2(vr_viewport.size)
+				var ev := InputEventMouseMotion.new()
+				ev.position = vr_dernier_point
+				ev.global_position = vr_dernier_point
+				vr_viewport.push_input(ev)
+	var milieu := origine + direction * longueur * 0.5
+	var axe_y := direction.normalized()
+	var axe_x := axe_y.cross(Vector3.UP)
+	if axe_x.length() < 0.01:
+		axe_x = axe_y.cross(Vector3.RIGHT)
+	axe_x = axe_x.normalized()
+	var axe_z := axe_x.cross(axe_y)
+	vr_laser.global_transform = Transform3D(Basis(axe_x, axe_y * longueur, axe_z), milieu)
+
+
+func _clic_vr(appuye: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = appuye
+	ev.position = vr_dernier_point
+	ev.global_position = vr_dernier_point
+	vr_viewport.push_input(ev)
 
 
 func _creer_environnement() -> void:
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.008, 0.008, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -161,7 +353,7 @@ func _creer_salle() -> void:
 	_boite(Vector3(0.1, 3, 8), Vector3(2.25, 1.5, 0), brique)
 	_neon(Vector3(2.4, 0.025, 0.025), Vector3(0, 2.35, -1.58), Color(0.1, 0.7, 1.0))
 	_neon(Vector3(0.025, 0.025, 2.0), Vector3(2.18, 2.1, -0.2), Color(1.0, 0.1, 0.5))
-	var spot := SpotLight3D.new()
+	spot = SpotLight3D.new()
 	spot.position = Vector3(0, 2.6, -0.75)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
 	spot.spot_range = 4.0
@@ -183,7 +375,7 @@ func _creer_salle() -> void:
 	appoint.omni_range = 5.0
 	add_child(appoint)
 	if not mode_mobile:
-		var sonde := ReflectionProbe.new()
+		sonde = ReflectionProbe.new()
 		sonde.position = Vector3(0, 1.4, -0.1)
 		sonde.size = Vector3(4.4, 2.9, 3.2)
 		sonde.box_projection = true
@@ -245,6 +437,7 @@ func _demarrer_vr() -> bool:
 	get_viewport().use_xr = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var origine := XROrigin3D.new()
+	origine.process_mode = Node.PROCESS_MODE_ALWAYS
 	origine.position = Vector3(0.0, 0.0, 1.05)
 	add_child(origine)
 	var cam := XRCamera3D.new()
@@ -258,6 +451,8 @@ func _demarrer_vr() -> bool:
 		c.button_pressed.connect(_sur_bouton_vr.bind(cote, true))
 		c.button_released.connect(_sur_bouton_vr.bind(cote, false))
 		jeu.manettes[cote] = c
+		if cote == "D":
+			vr_main_menu = c
 	return true
 
 
@@ -273,6 +468,15 @@ func _modele_manette() -> MeshInstance3D:
 
 
 func _sur_bouton_vr(nom: String, cote: String, appuye: bool) -> void:
+	if menu_ouvert:
+		if nom == "trigger_click" and cote == "D":
+			_clic_vr(appuye)
+		elif nom == "menu_button" and appuye:
+			_basculer_pause()
+		return
+	if nom == "menu_button" and appuye:
+		_basculer_pause()
+		return
 	match nom:
 		"trigger_click", "grip_click":
 			jeu.vr_batte[cote] = appuye
@@ -281,7 +485,7 @@ func _sur_bouton_vr(nom: String, cote: String, appuye: bool) -> void:
 				jeu.vr_lanceur = appuye
 			elif appuye:
 				jeu.demarrer_partie()
-		"by_button", "menu_button":
+		"by_button":
 			if appuye:
 				jeu.demarrer_partie()
 
