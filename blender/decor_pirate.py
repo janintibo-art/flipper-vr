@@ -387,3 +387,144 @@ def galion_2d(t, cx, cy, s, inclinaison=0.0):
     t.polygone([p(0.42, 0.2), p(0.04, 0.95), p(0.4, 0.35)], (0.7, 0.6, 0.44), 0.9)
     t.polygone([p(0.05, 1.14), p(0.2, 1.1), p(0.19, 1.02), p(0.05, 1.04)], (0.02, 0.02, 0.02), 1.0)
     t.disque(*p(0.12, 1.08), 0.012 * s, (0.9, 0.9, 0.85), alpha=1.0)
+
+
+def plaque_art(nom, contour, z0, z1, cellule, m_art, parent, rotation_uv=0.0):
+    import atlas_pirate
+    u0, v0, u1, v1 = atlas_pirate.uv_cellule(cellule)
+    xs = [p[0] for p in contour]
+    ys = [p[1] for p in contour]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    cote = max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    bm = gf.bm_prisme(contour, z0, z1, biseau=0.0008, segments=1)
+    lay = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for l in f.loops:
+            x, y = l.vert.co.x - cx, l.vert.co.y - cy
+            if rotation_uv:
+                c, s = math.cos(rotation_uv), math.sin(rotation_uv)
+                x, y = x * c - y * s, x * s + y * c
+            u = 0.5 + x / cote
+            v = 0.5 + y / cote
+            l[lay].uv = (u0 + (u1 - u0) * min(1, max(0, u)), v0 + (v1 - v0) * min(1, max(0, v)))
+    return objet_bm(nom, bm, m_art, parent)
+
+
+def panneau(nom, p0, p1, largeur, z_bas, hauteur, cellule, M, parent):
+    import atlas_pirate
+    u0, v0, u1, v1 = atlas_pirate.uv_cellule(cellule)
+    a = Vector(p0[:2])
+    d = (Vector(p1[:2]) - a).normalized()
+    lat = Vector((d.y, -d.x))
+    c = a + d * 0.012
+    ang = math.atan2(d.y, d.x) - math.pi / 2
+    g = vide(nom, (c.x, c.y, 0.0), parent)
+    g.rotation_euler = (0, 0, ang)
+    bm = bmesh.new()
+    e = 0.0025
+    w = largeur / 2
+    coins = [(-w, -e, z_bas), (w, -e, z_bas), (w, -e, z_bas + hauteur), (-w, -e, z_bas + hauteur)]
+    vs = [bm.verts.new(p) for p in coins]
+    dos = [bm.verts.new((p[0], e, p[2])) for p in coins]
+    face = bm.faces.new(vs)
+    bm.faces.new(list(reversed(dos)))
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((vs[j], vs[i], dos[i], dos[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    lay = bm.loops.layers.uv.new("UVMap")
+    bande = (hauteur / largeur) * (v1 - v0)
+    vm = (v0 + v1) / 2
+    for f in bm.faces:
+        for l in f.loops:
+            x, z = l.vert.co.x, l.vert.co.z
+            l[lay].uv = (u0 + (u1 - u0) * (x + w) / largeur, vm - bande / 2 + bande * (z - z_bas) / hauteur)
+    objet_bm(nom + "_PLAQUE", bm, M["art"], g)
+    for sx in (-1, 1):
+        cylindre("%s_POTEAU_%d" % (nom, sx + 1), 0.0022, z_bas + hauteur + 0.004, (sx * (w + 0.002), 0, 0), M["bois_galion"], g, segments=10)
+        sphere("%s_POMMEAU_%d" % (nom, sx + 1), 0.0032, (sx * (w + 0.002), 0, z_bas + hauteur + 0.005), M["chrome_satin"], g, seg=10, anneaux=6)
+    return g, [tuple(c + lat * sx * (w + 0.002)) for sx in (-1, 1)]
+
+
+def perroquet(nom, pos, rot_z, M, parent):
+    g = vide(nom, pos, parent)
+    g.rotation_euler = (0, 0, rot_z)
+    tube(nom + "_PERCHOIR", [(-0.012, 0.0, 0.002), (0.012, 0.0, 0.002)], 0.0016, M["bois_galion"], g, seg=8)
+    o = sphere(nom + "_CORPS", 0.0085, (0, 0.001, 0.013), M["ara_rouge"], g, seg=16, anneaux=10)
+    o.scale = (0.95, 0.9, 1.45)
+    o.rotation_euler = (-0.25, 0, 0)
+    tete = vide(nom + "_TETE", (0, -0.002, 0.025), g)
+    sphere(nom + "_CRANE", 0.0068, (0, 0, 0.002), M["ara_rouge"], tete, seg=16, anneaux=10)
+    sphere(nom + "_JOUE_G", 0.0035, (-0.0045, -0.004, 0.001), M["os"], tete, seg=10, anneaux=6)
+    sphere(nom + "_JOUE_D", 0.0035, (0.0045, -0.004, 0.001), M["os"], tete, seg=10, anneaux=6)
+    for sx in (-1, 1):
+        sphere("%s_OEIL_%d" % (nom, sx + 1), 0.0013, (sx * 0.0048, -0.0055, 0.003), M["noir_creux"], tete, seg=8, anneaux=6)
+    bec = [(0, -0.0055, 0.0015), (0, -0.0095, 0.0005), (0, -0.0102, -0.0025), (0, -0.0085, -0.004)]
+    tube(nom + "_BEC", catmull(bec, 4), lambda s: 0.0028 * (1 - s) + 0.0004, M["bec"], tete, seg=10)
+    queue = [(0, 0.006, 0.006), (0, 0.012, -0.002), (0, 0.016, -0.014)]
+    bmq = bmesh.new()
+    bm_tube(bmq, catmull(queue, 5), lambda s: 0.003 * (1 - s * 0.6), seg=8, aplati=0.25)
+    for f in bmq.faces:
+        f.smooth = True
+    objet_bm(nom + "_QUEUE", bmq, M["ara_bleu"], g)
+    for sx, cote in ((-1, "G"), (1, "D")):
+        aile = vide("%s_AILE_%s" % (nom, cote), (sx * 0.0075, 0.001, 0.019), g)
+        o = sphere("%s_AILE_%s_PLUMES" % (nom, cote), 0.008, (sx * 0.002, 0.004, -0.006), M["ara_bleu"], aile, seg=12, anneaux=8)
+        o.scale = (0.3, 0.75, 1.2)
+        o.rotation_euler = (-0.35, 0, 0)
+        o = sphere("%s_AILE_%s_JAUNE" % (nom, cote), 0.005, (sx * 0.0028, 0.0, -0.002), M["ara_jaune"], aile, seg=10, anneaux=6)
+        o.scale = (0.3, 0.8, 1.0)
+    return g
+
+
+def tourbillon(nom, centre, r, M, parent):
+    import atlas_pirate
+    u0, v0, u1, v1 = atlas_pirate.uv_cellule("tourbillon")
+    g = vide(nom, (centre[0], centre[1], 0.0002), parent)
+    bm = bmesh.new()
+    n = 48
+    c = bm.verts.new((0, 0, 0))
+    bord = [bm.verts.new((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), 0)) for k in range(n)]
+    lay = bm.loops.layers.uv.new("UVMap")
+    for k in range(n):
+        f = bm.faces.new((c, bord[k], bord[(k + 1) % n]))
+        for l in f.loops:
+            u = 0.5 + l.vert.co.x / (2 * r)
+            v = 0.5 + l.vert.co.y / (2 * r)
+            l[lay].uv = (u0 + (u1 - u0) * u, v0 + (v1 - v0) * v)
+    objet_bm(nom + "_DISQUE", bm, M["art_lumineux"], g)
+    tore(nom + "_BAGUE", r + 0.001, 0.0011, (centre[0], centre[1], 0.0006), M["chrome_satin"], parent, seg=48, seg2=6)
+    return g
+
+
+def poteau_secours(nom, pos, M, parent):
+    g = vide(nom, pos, parent)
+    cylindre(nom + "_FUT", 0.005, 0.03, (0, 0, -0.002), M["chrome_satin"], g, segments=20)
+    tore(nom + "_CAOUTCHOUC", 0.0062, 0.0016, (0, 0, 0.014), M["caoutchouc_noir"], g, seg=24, seg2=8)
+    sphere(nom + "_TETE", 0.0058, (0, 0, 0.028), M["tombante"], g, seg=16, anneaux=8, demi=True)
+    tore(nom + "_BAGUE_SOL", 0.0075, 0.0012, (pos[0], pos[1], 0.0005), M["chrome_satin"], parent, seg=24, seg2=6)
+    return g
+
+
+def pieces_or(nom, centre, M, parent, n=14, graine=3):
+    rng = np.random.default_rng(graine)
+    bm = bmesh.new()
+    for k in range(n):
+        ang = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(0, 0.012)
+        x, y = centre[0] + r * math.cos(ang), centre[1] + r * math.sin(ang)
+        z = 0.0006 + (k % 4) * 0.0012
+        mtx = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rng.uniform(-0.3, 0.3), 4, "X")
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.004, radius2=0.004, depth=0.0011, matrix=mtx)
+    return objet_bm(nom, bm, M["piece"], parent)
+
+
+def boulets(nom, centre, M, parent, r=0.0065):
+    bm = bmesh.new()
+    pos = [(-r, -r * 0.6, r), (r, -r * 0.6, r), (0, r * 1.1, r), (0, 0, r * 2.6)]
+    for p in pos:
+        bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=r, matrix=Matrix.Translation((centre[0] + p[0], centre[1] + p[1], p[2])))
+    for f in bm.faces:
+        f.smooth = True
+    return objet_bm(nom, bm, M["fer_noir"], parent)

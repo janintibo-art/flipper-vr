@@ -129,6 +129,31 @@ def sons():
     ecrire("rampe", echo(melodie([(69, 1), (74, 1), (78, 2)], 0.07, accordeon), 0.11, 0.3, 3))
 
 
+def sons_v8():
+    syllabes = np.zeros(int(0.75 * SR))
+    for k, (debut, d, f0, f1) in enumerate(((0.0, 0.22, 1500, 2300), (0.3, 0.32, 2100, 1300))):
+        n = int(d * SR)
+        t = t_(d)
+        f = np.linspace(f0, f1, n) * (1 + 0.08 * np.sin(2 * np.pi * 95 * t))
+        x = np.sin(2 * np.pi * np.cumsum(f) / SR + 2.5 * np.sin(2 * np.pi * 160 * t))
+        x = x + filtre(bruit(d), bas=5000, haut=1200) * 0.35
+        place(syllabes, x * env(n, 0.01, 0.05, 0.8, 0.08, d - 0.14), debut)
+    ecrire("perroquet", filtre(syllabes, bas=6000, haut=500), 0.8)
+    d = 1.3
+    n = int(d * SR)
+    t = t_(d)
+    br = bruit(d)
+    out = np.zeros(n)
+    for k in range(12):
+        seg = slice(k * n // 12, (k + 1) * n // 12)
+        fc = 400 + 1600 * (0.5 + 0.5 * np.sin(k * 1.3))
+        out[seg] = filtre(br, bas=fc * 1.4, haut=fc * 0.7)[seg]
+    out = filtre(out, bas=3000) * env(n, 0.15, 0.2, 0.8, 0.5, 0.45) * (1 + 0.5 * np.sin(2 * np.pi * 6 * t))
+    ecrire("tourbillon", reverb(out, 0.8, 0.3), 0.7)
+    n = int(0.6 * SR)
+    ecrire("poteau", mixer(solenoide(0.35, 70, 1.0, (1100, 1900)), cloche([660, 990], 0.6, 0.15) * 0.4))
+
+
 def musique():
     pas = 0.18
     mesure = 6 * pas
@@ -169,6 +194,7 @@ def musique():
 if __name__ == "__main__":
     os.makedirs(gs.SORTIE, exist_ok=True)
     sons()
+    sons_v8()
     musique()
     total = 0
     for f in sorted(os.listdir(gs.SORTIE)):

@@ -67,3 +67,7 @@ Décor pirate (v0.7) : `blender/decor_pirate.py` (cordages, tentacules 3D, crân
 - Les 3 cibles de la carte ouvrent le COFFRE (trésor au hasard) et rallument le KICKBACK du couloir gauche.
 - Lettres K-R-A-K-E-N : rampe droite, rampe gauche, orbite, 15 tours de spinner, couloirs C-A-P, 3 canons. Les 6 lettres = mode KRAKEN (points x2 pendant 30 s).
 - Batte supplémentaire en haut à droite (bouton droit).
+- Tourbillon (disque tournant à droite) : il fait tourner la bille. L'orbite l'allume 20 s : chaque passage vaut 25 000.
+- Poteau de secours entre les battes : il monte 30 s quand les couloirs C-A-P sont complets ou grâce au trésor POTEAU, et redescend après avoir sauvé une bille.
+- Perroquet sur le plastique gauche : il bat des ailes et crie sur les rampes et les jackpots.
+- Plastiques peints (`blender/atlas_pirate.py`), panneaux BUTIN et ABORDAGE à l'entrée des rampes, pièces d'or près du coffre, boulets de canon.

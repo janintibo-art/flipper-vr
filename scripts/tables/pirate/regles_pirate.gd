@@ -13,8 +13,12 @@ const TRESORS := [
 	["KICKBACK", 25000],
 	["BALL SAVE", 25000],
 	["BONUS X+1", 25000],
+	["POTEAU", 25000],
 	["EXTRA BALL", 10000],
 ]
+const RAYON_TOURBILLON := 0.03
+const DUREE_TOURBILLON := 20.0
+const DUREE_POTEAU := 30.0
 
 var tombantes := {}
 var tombantes_baissees := [false, false, false]
@@ -36,6 +40,22 @@ var kicker_repos := Transform3D.IDENTITY
 var fin_kicker := 0.0
 var feux_canon: Array[StandardMaterial3D] = []
 var balancement := 0.0
+var tourbillon: Node3D
+var tourbillon_repos := Transform3D.IDENTITY
+var tourbillon_centre := Vector3.ZERO
+var tourbillon_angle := 0.0
+var fin_tourbillon := 0.0
+var dernier_tourbillon := {}
+var poteau: Node3D
+var poteau_repos := Transform3D.IDENTITY
+var poteau_corps: StaticBody3D
+var poteau_haut := 0.0
+var fin_poteau := 0.0
+var poteau_touche := -1.0
+var ailes := {}
+var tete_perroquet: Node3D
+var tete_repos := Transform3D.IDENTITY
+var fin_battement := 0.0
 
 
 func _preparer_table() -> void:
@@ -53,6 +73,24 @@ func _preparer_table() -> void:
 	kicker = _noeud("KICKBACK")
 	if kicker:
 		kicker_repos = kicker.transform
+	tourbillon = _noeud("TOURBILLON")
+	if tourbillon:
+		tourbillon_repos = tourbillon.transform
+		tourbillon_centre = tourbillon.global_position
+	poteau = _noeud("POTEAU_SECOURS")
+	if poteau:
+		poteau_repos = poteau.transform
+	for corps in get_children():
+		if corps is StaticBody3D and String(corps.get_meta("nom", "")) == "COL_POTEAU":
+			poteau_corps = corps
+	_regler_poteau(false)
+	for cote in ["G", "D"]:
+		var a := _noeud("PERROQUET_AILE_" + cote)
+		if a:
+			ailes[cote] = [a, a.transform]
+	tete_perroquet = _noeud("PERROQUET_TETE")
+	if tete_perroquet:
+		tete_repos = tete_perroquet.transform
 	for k in [1, 2]:
 		var m := _materiau_unique(_noeud("CANON_FEU_%d" % k) as MeshInstance3D)
 		if m:
@@ -70,6 +108,8 @@ func _reinitialiser_table() -> void:
 	fin_kraken = 0.0
 	spins_lettre = 0
 	super_pret = false
+	fin_tourbillon = 0.0
+	fin_poteau = 0.0
 
 
 func _nouvelle_balle_stats() -> void:
@@ -183,16 +223,21 @@ func _capteur(nom: String, b: RigidBody3D) -> void:
 			_annoncer("jackpot", "JACKPOT", Color(1.0, 0.8, 0.15), VALEUR_JACKPOT)
 			_jingle("jackpot", -2.0, 2.0)
 			_tir_canons()
+			_perroquet(2.5)
 		elif rampes % RAMPES_EXTRA == 0 and en_jeu:
 			_extra_ball()
 		else:
 			_annoncer("rampe", "RAMPE", Color(0.95, 0.7, 0.3), rampes % RAMPES_EXTRA)
 		_flash(flashers[1] if flashers.size() > 1 else null, 3.0)
+		_perroquet()
 	elif nom == "CAPTEUR_ORBITE":
 		_ajouter_score(10000)
 		_son("couloir", ou, 0.0, 0.8)
 		_gagner_lettre(2)
 		_flash(flashers[0] if flashers.size() > 0 else null, 3.0)
+		if temps >= fin_tourbillon:
+			_annoncer("tourbillon", "TOURBILLON ALLUME", Color(0.3, 0.9, 1.0))
+		fin_tourbillon = temps + DUREE_TOURBILLON
 	elif nom == "CAPTEUR_SPINNER":
 		var v := _dans_plan(b.linear_velocity).length()
 		spinner_vitesse = clampf(v * 18.0, 8.0, 70.0) * (1.0 if b.linear_velocity.dot(dir_haut) > 0.0 else -1.0)
@@ -207,6 +252,7 @@ func _capteur(nom: String, b: RigidBody3D) -> void:
 			couloirs = [false, false, false]
 			bonus_mult = mini(5, bonus_mult + 1)
 			_gagner_lettre(4)
+			_lever_poteau()
 			_annoncer("texte", "BONUS X%d" % bonus_mult, Color(0.3, 0.7, 1.0))
 			_jingle("cibles", -4.0, 1.0)
 
@@ -277,6 +323,8 @@ func _coffre(b: RigidBody3D, t: Dictionary) -> void:
 			fin_ball_save = temps + 15.0
 		"BONUS X+1":
 			bonus_mult = mini(5, bonus_mult + 1)
+		"POTEAU":
+			_lever_poteau()
 		"EXTRA BALL":
 			balle = maxi(1, balle - 1)
 	_annoncer("tresor", nom_tresor, Color(1.0, 0.8, 0.25), int(tresor[1]))
@@ -333,6 +381,34 @@ func _cale(b: RigidBody3D, t: Dictionary) -> void:
 	_servir_bille(true)
 
 
+func _perroquet(duree: float = 1.2) -> void:
+	if temps > fin_battement and tete_perroquet:
+		_son("perroquet", tete_perroquet.global_position, -4.0, randf_range(0.9, 1.15))
+	fin_battement = temps + duree
+
+
+func _regler_poteau(haut: bool) -> void:
+	if poteau_corps:
+		for f in poteau_corps.get_children():
+			if f is CollisionShape3D:
+				f.set_deferred("disabled", not haut)
+
+
+func _lever_poteau() -> void:
+	if temps >= fin_poteau:
+		_annoncer("poteau", "POTEAU DE SECOURS", Color(1.0, 0.35, 0.2))
+		if poteau:
+			_son("poteau", poteau.global_position)
+	fin_poteau = temps + DUREE_POTEAU
+	poteau_touche = -1.0
+	_regler_poteau(true)
+
+
+func _baisser_poteau() -> void:
+	fin_poteau = 0.0
+	_regler_poteau(false)
+
+
 func _tir_canons() -> void:
 	balancement = 1.0
 	for k in feux_canon.size():
@@ -367,10 +443,41 @@ func demo_capture() -> void:
 	_annoncer("abordage", "ABORDAGE", Color(1.0, 0.3, 0.15))
 
 
-func _maj_table_physique(_delta: float) -> void:
+func _maj_table_physique(delta: float) -> void:
 	if spins_balle - spins_lettre >= SPINS_LETTRE:
 		spins_lettre = spins_balle
 		_gagner_lettre(3)
+	if fin_poteau > 0.0 and temps >= fin_poteau:
+		_baisser_poteau()
+	var allume := temps < fin_tourbillon
+	for b in billes:
+		if b.get_meta("etat") != "jeu" or b.freeze:
+			continue
+		if poteau and fin_poteau > 0.0 and poteau_touche < 0.0:
+			if _dans_plan(b.global_position - poteau.global_position).length() < 0.024:
+				poteau_touche = temps
+				_ajouter_score(10000)
+				_annoncer("sauvetage", "SAUVETAGE", Color(0.3, 1.0, 0.5))
+		if tourbillon == null:
+			continue
+		var rel := _dans_plan(b.global_position - tourbillon_centre)
+		var d := rel.length()
+		if d < RAYON_TOURBILLON and (b.global_position - tourbillon_centre).dot(normale) < RAYON + 0.01:
+			var tangente := normale.cross(rel).normalized()
+			var force := 2.6 if allume else 1.4
+			b.linear_velocity += (tangente * force - rel.normalized() * 0.6) * delta * 6.0
+			var cle := b.get_instance_id()
+			if temps - float(dernier_tourbillon.get(cle, -10.0)) > 1.0:
+				dernier_tourbillon[cle] = temps
+				_son("tourbillon", tourbillon_centre, -6.0)
+				if allume:
+					_ajouter_score(25000)
+					_annoncer("tourbillon", "TOURBILLON", Color(0.3, 0.9, 1.0), 25000)
+				else:
+					_ajouter_score(2000)
+	if poteau_touche > 0.0 and temps - poteau_touche > 1.0:
+		poteau_touche = -1.0
+		_baisser_poteau()
 
 
 func _maj_table(delta: float) -> void:
@@ -387,6 +494,24 @@ func _maj_table(delta: float) -> void:
 		var roulis := sin(temps * 1.3) * force
 		var tangage := sin(temps * 0.9 + 1.0) * force * 0.5
 		galion.transform = Transform3D(galion_repos.basis * Basis(Vector3.RIGHT, roulis) * Basis(Vector3.BACK, tangage), galion_repos.origin)
+	if tourbillon:
+		tourbillon_angle += delta * (9.0 if temps < fin_tourbillon else 3.0)
+		tourbillon.transform = Transform3D(tourbillon_repos.basis * Basis(Vector3.UP, -tourbillon_angle), tourbillon_repos.origin)
+	if poteau:
+		var cible_poteau := 0.0 if fin_poteau > 0.0 else 0.031
+		poteau_haut = move_toward(poteau_haut, cible_poteau, delta * 0.25)
+		poteau.transform = Transform3D(poteau_repos.basis, poteau_repos.origin - Vector3(0, poteau_haut, 0))
+	var bat := temps < fin_battement
+	for cote in ailes:
+		var info: Array = ailes[cote]
+		var noeud: Node3D = info[0]
+		var repos: Transform3D = info[1]
+		var angle := (0.5 + 0.5 * sin(temps * 32.0)) * 0.9 if bat else 0.0
+		var sens := -1.0 if cote == "G" else 1.0
+		noeud.transform = Transform3D(repos.basis * Basis(Vector3.BACK, angle * sens), repos.origin)
+	if tete_perroquet:
+		var hoche := sin(temps * 14.0) * 0.25 if bat else sin(temps * 0.7) * 0.15
+		tete_perroquet.transform = Transform3D(tete_repos.basis * Basis(Vector3.UP, hoche * 0.6) * Basis(Vector3.RIGHT, absf(hoche) * 0.4), tete_repos.origin)
 	if kicker:
 		var sortie := 0.014 if temps < fin_kicker else 0.0
 		kicker.transform = Transform3D(kicker_repos.basis, kicker_repos.origin + Vector3(0, 0, -sortie))
@@ -412,6 +537,11 @@ func _etat_insert(nom: String) -> Array:
 		clignote = coffre_pret or super_pret
 	elif nom == "INSERT_KICKBACK":
 		allume = kickback_actif
+	elif nom == "INSERT_TOURBILLON":
+		allume = temps < fin_tourbillon
+		clignote = allume and fin_tourbillon - temps < 5.0
+	elif nom == "INSERT_POTEAU":
+		allume = fin_poteau > 0.0
 	elif nom == "INSERT_JACKPOT":
 		clignote = multibille
 	elif nom == "INSERT_EXTRA":

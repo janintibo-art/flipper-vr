@@ -5,6 +5,7 @@ const NOMS := [
 	"ejection", "spinner", "couloir", "roulement", "rampe", "lock", "multibille", "jackpot",
 	"bille_perdue", "extra_ball", "ball_save", "demarrage", "game_over", "bonus_tick", "musique",
 	"canon", "coffre", "tombante", "tombantes", "kraken", "abordage", "kickback", "tresor",
+	"perroquet", "tourbillon", "poteau",
 ]
 const NB_VOIX_3D := 16
 const NB_VOIX_2D := 4

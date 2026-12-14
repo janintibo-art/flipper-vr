@@ -10,7 +10,7 @@ const KRAKEN := Color(0.35, 1.0, 0.55)
 
 
 func _durees_table() -> Dictionary:
-	return {"abordage": 3.6, "tresor": 2.8, "kraken": 3.6, "lettre": 1.6, "cale": 1.8, "carte": 1.8}
+	return {"abordage": 3.6, "tresor": 2.8, "kraken": 3.6, "lettre": 1.6, "cale": 1.8, "carte": 1.8, "tourbillon": 1.6, "poteau": 1.8, "sauvetage": 1.8}
 
 
 func _vagues(y0: float, amplitude: float, vitesse: float, intensite: float) -> void:
@@ -161,6 +161,10 @@ func _anim_table(t: float, type: String, texte: String, c: Color, valeur: int) -
 			_anim_cale(t, texte, c)
 		"carte":
 			_anim_carte(t, texte, c, valeur)
+		"tourbillon":
+			_anim_tourbillon(t, texte, c, valeur)
+		"poteau", "sauvetage":
+			_anim_poteau(t, texte, c, type == "sauvetage")
 		_:
 			return false
 	return true
@@ -243,3 +247,37 @@ func _anim_carte(t: float, texte: String, c: Color, valeur: int) -> void:
 	if valeur == 1 and t > 1.0:
 		image.fill_rect(Rect2i(52, 19, 75, 11), Color.BLACK)
 		_texte("KICKBACK", 52, 21, Color(1.0, 0.4, 0.2))
+
+
+func _anim_tourbillon(t: float, texte: String, c: Color, valeur: int) -> void:
+	for k in 220:
+		var a := k * 0.35 - t * 9.0
+		var rr := k * 0.11
+		_px(int(20 + cos(a) * rr * 1.4), int(16 + sin(a) * rr * 0.5), c.darkened(clampf(rr / 26.0, 0.0, 0.8)))
+	var cc := c if int(t * 8.0) % 2 == 0 else Color.WHITE
+	var lignes := texte.split(" ")
+	for i in lignes.size():
+		_texte(lignes[i], 46, 4 + i * 9, cc)
+	if valeur > 0:
+		_texte(_format(valeur), 46, 22, OR_CLAIR)
+
+
+func _anim_poteau(t: float, texte: String, c: Color, sauve: bool) -> void:
+	var monte := clampf(t / 0.5, 0.0, 1.0)
+	var x := 14
+	image.fill_rect(Rect2i(0, 28, 30, 4), BOIS)
+	var h := int(18.0 * monte)
+	image.fill_rect(Rect2i(x - 2, 28 - h, 5, h), OR)
+	image.fill_rect(Rect2i(x - 3, 28 - h, 7, 2), Color(0.9, 0.15, 0.1))
+	if sauve and t > 0.5:
+		var bx := 14.0 + sin(t * 3.0) * 2.0
+		var by := lerpf(2.0, 6.0, absf(sin(t * 6.0)))
+		_bille(bx, by)
+	var cc := c if int(t * 8.0) % 2 == 0 else OR_CLAIR
+	if sauve:
+		_texte(texte, 36, 6, cc, 1)
+		_texte("+ 10,000", 36, 20, OR_CLAIR)
+	else:
+		_texte("POTEAU DE", 36, 3, cc)
+		_texte("SECOURS", 36, 12, cc)
+		_texte("30 SECONDES", 36, 23, OR_CLAIR)

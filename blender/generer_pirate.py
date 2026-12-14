@@ -13,6 +13,7 @@ if DOSSIER not in sys.path:
 import generer_flipper as gf
 import police_dmd
 import decor_pirate as dp
+import atlas_pirate
 from generer_flipper import (mat, vide, boite, prisme, mur, cylindre, tore, sphere, texte, plan_uv, objet_bm,
                              bm_prisme, bm_boite, bm_cylindre, courbe, convertir, fbm, sauver_image, Toile,
                              forme_fleche, forme_cercle, arche_points, construire_sling, construire_cible,
@@ -36,6 +37,8 @@ TROU_CALE = (-0.035, 0.635, (0.35, -0.94))
 TOMBANTES_X = [-0.065, -0.035, -0.005]
 TOMBANTES_Y = 0.600
 PIVOT_DH = (0.199, 0.585)
+TOURBILLON = (0.110, 0.462, 0.028)
+POTEAU = (CX, 0.150)
 KICKBACK_X = -0.2345
 CENTRE_KRAKEN = (CX, 0.445)
 GALION_POS = (-0.07, 1.003, 0.042)
@@ -85,6 +88,8 @@ INSERTS = [
     ("INSERT_TOMBANTE_3", "cercle", TOMBANTES_X[2], 0.580, 0.0048, 0.0, (1.0, 0.45, 0.1)),
     ("INSERT_COFFRE", "fleche", 0.106, 0.615, 0.014, angle_vers(0.106, 0.615, 0.125, 0.665), (1.0, 0.8, 0.2)),
     ("INSERT_KICKBACK", "cercle", KICKBACK_X, 0.215, 0.0085, 0.0, (1.0, 0.35, 0.1)),
+    ("INSERT_TOURBILLON", "cercle", 0.110, 0.415, 0.0065, 0.0, TURQUOISE),
+    ("INSERT_POTEAU", "cercle", CX, 0.190, 0.0055, 0.0, ROUGE),
     ("INSERT_CIBLE_1", "cercle", -0.172, gf.CIBLES_Y[0], 0.0075, 0.0, (1.0, 0.85, 0.1)),
     ("INSERT_CIBLE_2", "cercle", -0.172, gf.CIBLES_Y[1], 0.0075, 0.0, (1.0, 0.85, 0.1)),
     ("INSERT_CIBLE_3", "cercle", -0.172, gf.CIBLES_Y[2], 0.0075, 0.0, (1.0, 0.85, 0.1)),
@@ -108,6 +113,7 @@ LUMIERES = [
     ("LUMIERE_ORBITE", -0.225, 0.600, (1.0, 0.7, 0.4)),
     ("LUMIERE_BAS", CX, 0.200, (1.0, 0.85, 0.7)),
     ("LUMIERE_COFFRE", 0.130, 0.700, (1.0, 0.75, 0.3)),
+    ("LUMIERE_TOURBILLON", 0.110, 0.462, (0.4, 0.9, 1.0)),
 ]
 
 
@@ -297,7 +303,7 @@ def materiaux():
     tex = {
         "pf": texture_plateau(), "flanc": texture_flanc(), "fronton": texture_fronton(),
         "tablier": texture_tablier(), "carte": gf.texture_carte(), "grille": gf.texture_grille(),
-        "ecran": texture_ecran(), "tonneau": texture_bois_tonneau(),
+        "ecran": texture_ecran(), "tonneau": texture_bois_tonneau(), "atlas": atlas_pirate.texture_atlas(),
     }
     return {
         "plateau": mat("plateau_pirate", rugo=0.2, coat=1.0, image=tex["pf"]),
@@ -346,6 +352,12 @@ def materiaux():
         "flash_bleu": mat("lanterne_verte", (0.2, 1.0, 0.4), rugo=0.1, alpha=0.85, emission=(0.15, 1.0, 0.35), force=3.0),
         "pommeau": mat("pommeau_lanceur", (0.9, 0.6, 0.1), rugo=0.1, alpha=0.9),
         "verre_ecran": mat("verre_ecran", (0.02, 0.02, 0.02), rugo=0.05, alpha=0.25),
+        "art": mat("plastiques_peints", rugo=0.2, coat=0.8, image=tex["atlas"], image_emission=True, force=0.35),
+        "art_lumineux": mat("tourbillon_lumineux", rugo=0.15, coat=1.0, image=tex["atlas"], image_emission=True, force=1.6),
+        "ara_rouge": mat("ara_rouge", (0.55, 0.02, 0.01), rugo=0.5),
+        "ara_bleu": mat("ara_bleu", (0.02, 0.07, 0.45), rugo=0.5),
+        "ara_jaune": mat("ara_jaune", (0.8, 0.5, 0.02), rugo=0.5),
+        "bec": mat("bec", (0.06, 0.055, 0.05), rugo=0.4),
         "kraken": mat("peau_kraken", (0.08, 0.32, 0.16), rugo=0.35, coat=0.6),
         "ventouse": mat("ventouses", (0.85, 0.55, 0.5), rugo=0.4),
         "os": mat("os_ivoire", (0.88, 0.82, 0.68), rugo=0.45),
@@ -596,11 +608,16 @@ def construire_kickback(P, M):
 
 
 def construire_plastiques(P, M):
-    for nom, tri, m in (("PLASTIQUE_SLING_G", gf.SLING_G, M["plast_rouge"]), ("PLASTIQUE_SLING_D", gf.SLING_D, M["plast_mer"])):
+    for nom, tri, cellule in (("PLASTIQUE_SLING_G", gf.SLING_G, "kraken"), ("PLASTIQUE_SLING_D", gf.SLING_D, "galion")):
         cx = sum(p[0] for p in tri) / 3
         cy = sum(p[1] for p in tri) / 3
         contour = [tuple(Vector(p) + (Vector(p) - Vector((cx, cy))).normalized() * 0.016) for p in tri]
-        prisme(nom, contour, 0.046, 0.049, m, P, biseau=0.001)
+        dp.plaque_art(nom, contour, 0.046, 0.049, cellule, M["art"], P)
+    dp.plaque_art("PLASTIQUE_GUIDE_G", [(-0.252, 0.292), (-0.194, 0.292), (-0.194, 0.392), (-0.218, 0.400), (-0.252, 0.392)], 0.046, 0.049, "pavillon", M["art"], P)
+    dp.plaque_art("PLASTIQUE_GUIDE_D", [(0.156, 0.292), (0.214, 0.292), (0.214, 0.392), (0.180, 0.400), (0.156, 0.392)], 0.046, 0.049, "crane", M["art"], P)
+    dp.plaque_art("PLASTIQUE_ORBITE", [(-0.240, 0.640), (-0.188, 0.640), (-0.186, 0.770), (-0.214, 0.792), (-0.240, 0.770)], 0.046, 0.049, "carte", M["art"], P)
+    for k, (x, y) in enumerate(((-0.212, 0.300), (2 * CX + 0.212, 0.300), (-0.200, 0.650), (-0.193, 0.745))):
+        poteau("PLASTIQUE_ENTRETOISE_%d" % k, (x, y), P, M, h=0.046)
     vague = []
     for k in range(25):
         x = -0.168 + k * (0.178 / 24)
@@ -714,6 +731,16 @@ def decor_caisse(racine, M):
 
 
 def jouets_plateau(P, M):
+    for nom, pts, cellule in (("PANNEAU_RAMPE", gf.RAMPE_PTS, "butin"), ("PANNEAU_RAMPE_G", gf.RAMPE_G_PTS, "abordage")):
+        g, poteaux = dp.panneau(nom, pts[0], pts[1], 0.066, 0.046, 0.026, cellule, M, P)
+        for k, (x, y) in enumerate(poteaux):
+            prisme("COL_%s_%d" % (nom, k), forme_cercle(x, y, 0.0032, 10), -0.005, 0.10, gf.MAT_COL, P, lisse=None)
+    dp.perroquet("PERROQUET", (-0.222, 0.342, 0.049), 0.35, M, P)
+    dp.tourbillon("TOURBILLON", TOURBILLON[:2], TOURBILLON[2], M, P)
+    dp.poteau_secours("POTEAU_SECOURS", (POTEAU[0], POTEAU[1], 0.0), M, P)
+    prisme("COL_POTEAU", forme_cercle(POTEAU[0], POTEAU[1], 0.0075, 16), -0.005, 0.10, gf.MAT_COL, P, lisse=None)
+    dp.pieces_or("PIECES_COFFRE", (0.168, 0.722), M, P)
+    dp.boulets("BOULETS", (-0.244, 0.985), M, P)
     dp.tentacule("PF_TENTACULE_1", (-0.236, 1.036, 0.0), 0.058, (1.0, -0.55), M, P, phase=0.4)
     dp.tentacule("PF_TENTACULE_2", (-0.196, 1.055, 0.0), 0.042, (0.4, -1.0), M, P, phase=2.1, r0=0.0065)
     dp.ile("ILE_TRESOR", (0.232, 1.033, 0.0), M, P)
