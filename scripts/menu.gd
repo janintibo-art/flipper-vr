@@ -138,7 +138,7 @@ func _construire() -> void:
 	espace.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	colonne.add_child(espace)
 	var aide := Label.new()
-	aide.text = "Shift / flèches : battes    Espace : lanceur    Échap : pause    C : caméra    " + VERSION
+	aide.text = "Shift / flèches : battes    Espace : lanceur    Échap : pause    C : caméra    G : vitre    " + VERSION
 	aide.add_theme_font_size_override("font_size", 18)
 	aide.add_theme_color_override("font_color", Color(0.75, 0.68, 0.8))
 	colonne.add_child(aide)

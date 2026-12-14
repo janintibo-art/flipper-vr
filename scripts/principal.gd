@@ -34,6 +34,7 @@ var vr_laser: MeshInstance3D
 var vr_main_menu: XRController3D
 var vr_dernier_point := Vector2.ZERO
 var index_table := 0
+var vitres_visibles := true
 var lumieres_table: Array[Node] = []
 var manettes_vr := {}
 var salle_defaut: Node3D
@@ -112,6 +113,7 @@ func _charger_table(i: int) -> void:
 	add_child(ecran)
 	ecran.preparer(table, jeu)
 	_creer_lumieres_plateau()
+	_regler_vitres()
 	if sonde:
 		sonde.update_mode = ReflectionProbe.UPDATE_ALWAYS
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: sonde.update_mode = ReflectionProbe.UPDATE_ONCE)
@@ -189,6 +191,7 @@ func _creer_actions() -> void:
 	_ajouter_action("depart", [KEY_ENTER, KEY_1], [JOY_BUTTON_START])
 	_ajouter_action("vue", [KEY_C, KEY_V], [JOY_BUTTON_BACK])
 	_ajouter_action("quitter", [KEY_ESCAPE], [])
+	_ajouter_action("vitre", [KEY_G], [])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -198,6 +201,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("depart"):
 		jeu.demarrer_partie()
+	elif event.is_action_pressed("vitre"):
+		vitres_visibles = not vitres_visibles
+		_regler_vitres()
 	elif event.is_action_pressed("vue") and camera_bureau:
 		_appliquer_vue(vue_actuelle + 1)
 
@@ -385,9 +391,9 @@ func _creer_environnement() -> void:
 	env.ambient_light_color = Color(0.45, 0.38, 0.40)
 	env.ambient_light_energy = 0.22
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.1
+	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
+	env.glow_intensity = 0.35
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 0.95
 	if not mode_mobile:
@@ -486,6 +492,21 @@ func _creer_salle() -> void:
 		add_child(sonde)
 
 
+func _regler_vitres() -> void:
+	if table == null:
+		return
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.85, 0.9, 0.95, 0.03)
+	m.roughness = 0.05
+	m.metallic_specular = 0.06
+	for nom in ["VITRE", "FRONTON_VITRE"]:
+		var v := table.find_child(nom, true, false) as MeshInstance3D
+		if v:
+			v.material_override = m
+			v.visible = vitres_visibles or nom != "VITRE"
+
+
 func _creer_lumieres_plateau() -> void:
 	var couleurs := {
 		"LUMIERE_COULOIRS": Color(0.8, 0.9, 1.0),
@@ -501,6 +522,7 @@ func _creer_lumieres_plateau() -> void:
 		l.light_energy = 0.35
 		l.omni_range = 0.22
 		l.omni_attenuation = 1.6
+		l.light_specular = 0.2
 		add_child(l)
 		lumieres_table.append(l)
 		l.global_position = (m as Node3D).global_position + jeu.normale * 0.02
@@ -516,6 +538,7 @@ func _creer_lumieres_plateau() -> void:
 		l.light_color = mf.emission if mf else Color(1.0, 0.4, 0.2)
 		l.light_energy = 0.4
 		l.omni_range = 0.3
+		l.light_specular = 0.2
 		add_child(l)
 		lumieres_table.append(l)
 		l.global_position = f.global_position + jeu.normale * 0.05

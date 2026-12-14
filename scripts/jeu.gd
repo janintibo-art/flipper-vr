@@ -61,6 +61,7 @@ var flashers := []
 var x_lanceur := X_LANCEUR
 var limite_x := 0.32
 var limite_y := 1.2
+var demi_largeur := 0.26
 
 
 func preparer(t: Node3D, est_mobile: bool, gestionnaire_sons) -> void:
@@ -74,7 +75,8 @@ func preparer(t: Node3D, est_mobile: bool, gestionnaire_sons) -> void:
 	dir_droite = (droite - bas).normalized()
 	normale = dir_droite.cross(dir_haut).normalized()
 	depart = _pos("DEPART_BILLE")
-	limite_x = (droite - bas).length() + 0.06
+	demi_largeur = (droite - bas).length()
+	limite_x = demi_largeur + 0.06
 	limite_y = (haut - bas).length() + 0.13
 	if _noeud("REPERE_LANCEUR"):
 		x_lanceur = (_pos("REPERE_LANCEUR") - bas).dot(dir_droite)
@@ -474,6 +476,8 @@ func _maj_bille(b: RigidBody3D) -> void:
 	if y < 0.05 and x < x_lanceur - 0.006:
 		_bille_perdue(b)
 		return
+	_garder_hors_murs(b, x, z)
+	_recherche_bille(b, x, y)
 	if temps > float(b.get_meta("sans_capture")):
 		for t in trous:
 			var c: Vector3 = t["centre"]
@@ -481,6 +485,38 @@ func _maj_bille(b: RigidBody3D) -> void:
 			if d.length() < 0.012 and _dans_plan(b.linear_velocity).length() < 1.7 and z < RAYON + 0.01:
 				_capturer(b, t)
 				return
+
+
+func _garder_hors_murs(b: RigidBody3D, x: float, z: float) -> void:
+	var bord := demi_largeur - 0.003 - RAYON
+	if absf(x) < bord + 0.004 or z > 0.09:
+		return
+	var cote := signf(x)
+	b.global_position += dir_droite * (cote * bord - x)
+	var vx := b.linear_velocity.dot(dir_droite)
+	if vx * cote > 0.0:
+		b.linear_velocity -= dir_droite * vx * 1.3
+
+
+func _recherche_bille(b: RigidBody3D, x: float, y: float) -> void:
+	var dt := get_physics_process_delta_time()
+	if b.linear_velocity.length() > 0.02 or b == _bille_au_lanceur():
+		b.set_meta("immobile", 0.0)
+		return
+	var t := float(b.get_meta("immobile", 0.0)) + dt
+	if t > 5.0:
+		t = 0.0
+		var bercee := false
+		for cote in battes:
+			var info: Dictionary = battes[cote]
+			var repos: Transform3D = info["repos"]
+			if String(cote).length() == 1 and b.global_position.distance_to(repos.origin) < 0.11:
+				bercee = true
+		if not bercee:
+			var vers_centre := -signf(x) if absf(x) > 0.02 else 1.0
+			b.linear_velocity = dir_haut * 0.35 + dir_droite * vers_centre * 0.45 + normale * 0.25
+			print("Recherche de bille : x=%.3f y=%.3f" % [x, y])
+	b.set_meta("immobile", t)
 
 
 func _bille_perdue(b: RigidBody3D) -> void:

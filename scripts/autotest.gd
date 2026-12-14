@@ -96,9 +96,9 @@ func _surveiller(j) -> void:
 		var id: int = b.get_instance_id()
 		if b.linear_velocity.length() < 0.01 and j._bille_au_lanceur() != b:
 			immobile[id] = float(immobile.get(id, 0.0)) + get_process_delta_time()
-			if float(immobile[id]) > 8.0:
+			if float(immobile[id]) > 12.0:
 				var p: Vector3 = b.global_position - j.bas
-				print("AUTOTEST : BILLE BLOQUEE sur ", _id_table(), " a x=%.3f y=%.3f" % [p.dot(j.dir_droite), p.dot(j.dir_haut)])
+				print("AUTOTEST : BILLE BLOQUEE sur ", _id_table(), " a x=%.3f y=%.3f z=%.3f" % [p.dot(j.dir_droite), p.dot(j.dir_haut), p.dot(j.normale)])
 				immobile[id] = -30.0
 		else:
 			immobile[id] = 0.0

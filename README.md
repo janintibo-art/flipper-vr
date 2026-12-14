@@ -35,7 +35,7 @@ blender --background --python blender/rendu_captures.py -- 64
 
 ## Commandes
 
-PC : Shift gauche / Shift droit (ou flèches) pour les battes, Espace pour le lanceur (maintenir puis relâcher), Entrée pour démarrer, C pour changer de vue, Échap pour quitter.
+PC : Shift gauche / Shift droit (ou flèches) pour les battes, Espace pour le lanceur (maintenir puis relâcher), Entrée pour démarrer, C pour changer de vue, G pour enlever ou remettre la vitre, Échap pour quitter.
 
 VR : gâchette ou grip gauche/droit pour les battes, A (main droite) pour le lanceur, X/B/Y pour démarrer.
 
