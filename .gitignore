@@ -1,0 +1,7 @@
+.godot/
+builds/
+android/
+captures/
+captures_godot/
+addons/godotopenxrvendors/
+*.tmp
