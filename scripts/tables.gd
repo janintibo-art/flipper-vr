@@ -20,6 +20,7 @@ const LISTE := [
 		"regles": "res://scripts/tables/pirate/regles_pirate.gd",
 		"ecran": "res://scripts/tables/pirate/ecran_pirate.gd",
 		"sons": "pirate",
+		"salle": "res://assets/modeles/salle_taverne.glb",
 		"apercu": "res://assets/interface/tables/pirate.jpg",
 		"couleur": Color(0.95, 0.75, 0.3),
 	},

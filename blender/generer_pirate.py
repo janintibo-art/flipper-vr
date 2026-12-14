@@ -12,6 +12,7 @@ if DOSSIER not in sys.path:
 
 import generer_flipper as gf
 import police_dmd
+import decor_pirate as dp
 from generer_flipper import (mat, vide, boite, prisme, mur, cylindre, tore, sphere, texte, plan_uv, objet_bm,
                              bm_prisme, bm_boite, bm_cylindre, courbe, convertir, fbm, sauver_image, Toile,
                              forme_fleche, forme_cercle, arche_points, construire_sling, construire_cible,
@@ -39,6 +40,7 @@ KICKBACK_X = -0.2345
 CENTRE_KRAKEN = (CX, 0.445)
 GALION_POS = (-0.07, 1.003, 0.042)
 ECHELLE_GALION = (1.2, 1.3, 1.15)
+SALLE = "generer_taverne"
 
 TEINTES_TRANSPARENTS = {
     "vitre": ((1.0, 1.0, 1.0), 0.03),
@@ -223,91 +225,21 @@ def texture_plateau():
     return sauver_image("plateau_pirate", img)
 
 
-def ciel_mer(H, W, graine, horizon=0.62, lune=(0.75, 0.25)):
-    img = np.zeros((H, W, 3), dtype=np.float32)
-    yy = np.linspace(0, 1, H, dtype=np.float32)[:, None]
-    xx = np.linspace(0, 1, W, dtype=np.float32)[None, :]
-    n1 = fbm(H, W, max(8, W // 5), graine)
-    n2 = fbm(H, W, max(4, W // 25), graine + 5, 4)
-    ciel_h = np.array((0.02, 0.03, 0.08), np.float32)
-    ciel_b = np.array((0.10, 0.10, 0.22), np.float32)
-    img[:] = ciel_h + (ciel_b - ciel_h) * np.clip(yy / horizon, 0, 1)[..., None]
-    nuages = np.clip((n1 - 0.5) * 3.0, 0, 1) * (yy < horizon)
-    img += np.array((0.2, 0.2, 0.3), np.float32) * (nuages * 0.6)[..., None]
-    asp = W / H
-    d = np.sqrt(((xx - lune[0]) * asp) ** 2 + (yy - lune[1]) ** 2)
-    img += np.array((1.0, 0.95, 0.75), np.float32) * (np.clip((0.06 - d) * 200, 0, 1))[..., None]
-    img += np.array((0.6, 0.55, 0.4), np.float32) * (np.exp(-d * 9) * 0.5)[..., None]
-    mer = yy > horizon + (n2 - 0.5) * 0.02
-    eau = np.array((0.01, 0.06, 0.09), np.float32) + np.array((0.05, 0.2, 0.25), np.float32) * n2[..., None]
-    reflet = np.exp(-((xx - lune[0]) * asp * 6) ** 2) * (np.sin(yy * 300 + n2 * 20) > 0.3) * 0.5
-    eau = eau + np.array((0.9, 0.85, 0.6), np.float32) * reflet[..., None]
-    img = np.where(mer[..., None], eau, img)
-    return img, xx, yy
-
-
-def dessiner_galion(t, cx, cy, s, couleur=(0.02, 0.015, 0.02), voiles=(0.85, 0.78, 0.6)):
-    def p(dx, dy):
-        return (cx + dx * s, cy - dy * s)
-    t.polygone([p(-0.45, 0), p(0.38, 0), p(0.5, 0.14), p(0.3, 0.1), p(-0.3, 0.1), p(-0.5, 0.2)], couleur, 1.0)
-    for m, h in ((-0.22, 0.75), (0.05, 0.95), (0.3, 0.7)):
-        t.segment(p(m, 0.1), p(m, 0.1 + h), 0.012 * s, couleur, 1.0)
-        for y0, lv in ((0.25, 0.17), (0.5, 0.14), (0.72, 0.1)):
-            if y0 < h:
-                t.polygone([p(m - lv, 0.1 + y0), p(m + lv, 0.1 + y0), p(m + lv * 0.85 + 0.03, 0.28 + y0), p(m - lv * 0.85 + 0.03, 0.28 + y0)], voiles, 0.95)
-    t.segment(p(0.38, 0.12), p(0.7, 0.3), 0.01 * s, couleur, 1.0)
-    t.polygone([p(0.05, 1.05), p(0.17, 1.02), p(0.05, 0.99)], (0.0, 0.0, 0.0), 1.0)
-
-
-def dessiner_tentacule(t, x0, y0, longueur, angle, ep, couleur, graine, n=50):
-    rng = np.random.default_rng(graine)
-    ph = rng.random() * 6
-    pts = []
-    for k in range(n):
-        s = k / (n - 1)
-        a = angle + math.sin(s * 4.5 + ph) * 0.6 * s
-        if k == 0:
-            pts.append((x0, y0))
-        else:
-            px, py = pts[-1]
-            pts.append((px + math.cos(a) * longueur / n, py + math.sin(a) * longueur / n))
-    for k in range(n - 1):
-        e = ep * (1 - k / n) + ep * 0.08
-        t.segment(pts[k], pts[k + 1], e, couleur, 1.0)
-    for k in range(3, n - 6, 3):
-        px, py = pts[k]
-        a = angle + math.sin(k / n * 4.5 + ph) * 0.6 * k / n + math.pi / 2
-        e = ep * (1 - k / n) * 0.35
-        t.disque(px + math.cos(a) * e, py + math.sin(a) * e, e * 0.6, (0.75, 0.55, 0.5), alpha=0.9)
-    return pts
-
-
 def texture_flanc():
-    W, H = 2048, 768
-    img, xx, yy = ciel_mer(H, W, 141, 0.58, (0.82, 0.22))
-    t = Toile(img, 0, W / H, 1, 0)
-    t.img = img
-    dessiner_galion(t, 1.35, 0.60, 0.40, (0.03, 0.02, 0.02), (0.8, 0.7, 0.5))
-    for k, (x, a) in enumerate(((0.3, 1.25), (0.55, 1.6), (0.85, 1.9), (2.2, 1.4), (2.45, 1.75))):
-        dessiner_tentacule(t, x, 1.05, 0.62, -a, 0.06, (0.2, 0.5, 0.28), 300 + k)
-    t.polyligne([(0.03, 0.03), (W / H - 0.03, 0.03), (W / H - 0.03, 0.97), (0.03, 0.97)], 0.008, OR, 0.9, ferme=True)
-    return sauver_image("flanc_pirate", img)
+    H, W = 768, 2048
+    img, t = dp.peinture(H, W, 141, 0.56, (0.35, 0.2), (1.55, 0.62, 0.42, 0.05), (2.25, 0.5, 0.16))
+    asp = W / H
+    t.polyligne([(0.02, 0.03), (asp - 0.02, 0.03), (asp - 0.02, 0.97), (0.02, 0.97)], 0.012, OR, 0.95, ferme=True)
+    t.polyligne([(0.045, 0.06), (asp - 0.045, 0.06), (asp - 0.045, 0.94), (0.045, 0.94)], 0.004, OR, 0.7, ferme=True)
+    return sauver_image("flanc_pirate", t.img)
 
 
 def texture_fronton():
     H, W = 1024, 962
-    img, xx, yy = ciel_mer(H, W, 161, 0.72, (0.25, 0.42))
-    t = Toile(img, 0, W / H, 1, 0)
-    t.img = img
-    dessiner_galion(t, 0.50, 0.745, 0.27, (0.03, 0.02, 0.02), (0.80, 0.70, 0.50))
-    for k, (x, ang, lg) in enumerate(((0.12, 1.2, 0.5), (0.25, 1.45, 0.55), (0.78, 1.75, 0.55), (0.88, 2.0, 0.45), (0.55, 1.55, 0.35))):
-        dessiner_tentacule(t, x, 1.02, lg, -ang, 0.06, (0.2, 0.55, 0.28), 400 + k)
-    oeil = (0.47, 0.88)
-    t.disque(oeil[0], oeil[1], 0.05, (0.9, 0.75, 0.1), alpha=1.0)
-    t.disque(oeil[0], oeil[1], 0.018, (0.0, 0.0, 0.0), alpha=1.0)
-    t.lueur(oeil[0], oeil[1], 0.12, (0.9, 0.6, 0.1), 0.6)
-    img[:int(H * 0.36)] *= np.linspace(0.35, 1.0, int(H * 0.36))[:, None, None]
-    return sauver_image("fronton_pirate", img)
+    asp = W / H
+    img, t = dp.peinture(H, W, 161, 0.66, (0.2, 0.42), (0.40, 0.80, 0.30, -0.06), (0.70, 0.66, 0.12), titre_sombre=0.36)
+    t.polyligne([(0.012, 0.012), (asp - 0.012, 0.012), (asp - 0.012, 0.988), (0.012, 0.988)], 0.012, OR, 0.95, ferme=True)
+    return sauver_image("fronton_pirate", t.img)
 
 
 def texture_tablier():
@@ -414,6 +346,17 @@ def materiaux():
         "flash_bleu": mat("lanterne_verte", (0.2, 1.0, 0.4), rugo=0.1, alpha=0.85, emission=(0.15, 1.0, 0.35), force=3.0),
         "pommeau": mat("pommeau_lanceur", (0.9, 0.6, 0.1), rugo=0.1, alpha=0.9),
         "verre_ecran": mat("verre_ecran", (0.02, 0.02, 0.02), rugo=0.05, alpha=0.25),
+        "kraken": mat("peau_kraken", (0.08, 0.32, 0.16), rugo=0.35, coat=0.6),
+        "ventouse": mat("ventouses", (0.85, 0.55, 0.5), rugo=0.4),
+        "os": mat("os_ivoire", (0.88, 0.82, 0.68), rugo=0.45),
+        "noir_creux": mat("noir_creux", (0.01, 0.005, 0.0), rugo=0.9),
+        "fer_noir": mat("fer_forge", (0.06, 0.055, 0.05), metal=0.85, rugo=0.45),
+        "sable": mat("sable", (0.78, 0.62, 0.36), rugo=0.9),
+        "rocher": mat("rocher", (0.25, 0.23, 0.22), rugo=0.8),
+        "palmier": mat("tronc_palmier", (0.35, 0.22, 0.1), rugo=0.8),
+        "feuille": mat("palmes", (0.12, 0.45, 0.12), rugo=0.5),
+        "corde": mat("corde_chanvre", (0.36, 0.25, 0.12), rugo=0.85),
+        "verre_lanterne": mat("verre_lanterne", (1.0, 0.6, 0.2), rugo=0.1, alpha=0.9, emission=(1.0, 0.55, 0.15), force=4.0),
     }
 
 
@@ -427,6 +370,7 @@ def construire():
     racine = vide("FLIPPER")
     gf.construire_caisse(racine, M)
     gf.construire_fronton(racine, M)
+    decor_caisse(racine, M)
     plateau = vide("PLATEAU", tuple(gf.ORIGINE_PF), racine)
     plateau.rotation_euler = (gf.PENTE, 0, 0)
     construire_plateau(plateau, M)
@@ -499,6 +443,7 @@ def construire_plateau(P, M):
     construire_plastiques(P, M)
     construire_galion(P, M)
     construire_lanternes(P, M)
+    jouets_plateau(P, M)
     for nom, forme, x, y, s, rot, coul in INSERTS:
         pts = forme_fleche(x, y, s, rot) if forme == "fleche" else forme_cercle(x, y, s)
         m = mat("insert_" + nom.lower(), coul, rugo=0.08, emission=coul, force=4.0, alpha=1.0)
@@ -739,6 +684,51 @@ def construire_lanternes(P, M):
         for j in range(4):
             a = j * math.pi / 2 + 0.4
             cylindre("FLASHER_%d_BARREAU_%d" % (k + 1, j), 0.0012, 0.024, (x + 0.0125 * math.cos(a), y + 0.0125 * math.sin(a), 0.028), M["chrome_satin"], P, segments=6)
+
+
+def decor_caisse(racine, M):
+    xo = gf.CAB_W / 2
+    for s in (-1, 1):
+        y0, y1 = gf.CAB_Y0 + 0.09, gf.BB_Y0 - 0.03
+        dp.corde("CORDE_FLANC_%d" % (s + 1), [(s * (xo + 0.008), y0, gf.z_haut(y0) - 0.034), (s * (xo + 0.008), y1, gf.z_haut(y1) - 0.034)], 0.0055, M["corde"], racine)
+        bm = bmesh.new()
+        for k in range(22):
+            y = gf.CAB_Y0 + 0.03 + k * (gf.CAB_Y1 - gf.CAB_Y0 - 0.06) / 21
+            for z in (gf.Z_BAS + 0.014, gf.z_haut(y) - 0.055):
+                bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.0042, matrix=Matrix.Translation((s * (xo + 0.0005), y, z)) @ Matrix.Diagonal((0.6, 1, 1, 1)))
+        for f in bm.faces:
+            f.smooth = True
+        objet_bm("RIVETS_FLANC_%d" % (s + 1), bm, M["chrome_satin"], racine)
+        dp.ancre("ANCRE_FLANC_%d" % (s + 1), (s * (xo + 0.012), gf.CAB_Y0 + 0.16, gf.Z_BAS + 0.135), 0.17, M, racine, rot=(0, 0, math.pi / 2))
+    y0, y1 = gf.BB_Y0, gf.CAB_Y1
+    z1 = gf.BB_Z0 + gf.BB_H
+    dp.corde("CORDE_FRONTON", [(-gf.BB_W / 2 - 0.004, y0 - 0.012, z1 - 0.006), (0.0, y0 - 0.02, z1 - 0.01), (gf.BB_W / 2 + 0.004, y0 - 0.012, z1 - 0.006)], 0.006, M["corde"], racine)
+    for sx in (-1, 1):
+        for z in (gf.BB_Z0 + 0.02, z1 - 0.02):
+            boite("FRONTON_COIN_%d_%d" % (sx + 1, int(z * 100)), 0.05, 0.012, 0.05, (sx * (gf.BB_W / 2 - 0.02), y0 - 0.006, z), M["chrome_satin"], racine, biseau=0.003)
+        dp.lanterne("LANTERNE_FRONTON_%d" % (sx + 1), (sx * (gf.BB_W / 2 - 0.045), y0 + 0.06, z1), M, racine, M["verre_lanterne"], 1.1)
+    yc = (y0 + y1) / 2
+    cylindre("GOUVERNAIL_PIED", 0.012, 0.06, (0, yc + 0.03, z1), M["bois_galion"], racine, segments=16)
+    dp.gouvernail("GOUVERNAIL", (0, yc, z1 + 0.19), 0.15, M, racine)
+    dp.crane("GOUVERNAIL_CRANE", (0, yc - 0.03, z1 + 0.19), 0.06, M, racine, os_croises=False)
+
+
+def jouets_plateau(P, M):
+    dp.tentacule("PF_TENTACULE_1", (-0.236, 1.036, 0.0), 0.058, (1.0, -0.55), M, P, phase=0.4)
+    dp.tentacule("PF_TENTACULE_2", (-0.196, 1.055, 0.0), 0.042, (0.4, -1.0), M, P, phase=2.1, r0=0.0065)
+    dp.ile("ILE_TRESOR", (0.232, 1.033, 0.0), M, P)
+    x, y, d = TROU_CALE
+    dn = Vector(d).normalized()
+    dp.crane("CRANE_CALE", (x - dn.x * 0.031, y - dn.y * 0.031, 0.013), 0.024, M, P, rot=(0, 0, math.atan2(d[0], -d[1])))
+    for nom, pts in (("", gf.RAMPE_PTS), ("_G", gf.RAMPE_G_PTS)):
+        lisse = dp.catmull(pts, 6)
+        tang, nrm, bnm = dp.reperes(lisse)
+        for cote in (-1, 1):
+            bord = []
+            for i, p in enumerate(lisse):
+                lat = Vector((-tang[i].y, tang[i].x, 0)).normalized()
+                bord.append(tuple(p + lat * cote * 0.0245 + Vector((0, 0, 0.0255))))
+            dp.corde("CORDE_RAMPE%s_%d" % (nom, cote + 1), bord[::3] + [bord[-1]], 0.0022, M["corde"], P, pas=0.011, densite=4)
 
 
 def exporter():

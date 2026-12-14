@@ -24,6 +24,7 @@ VUES = {
     "2_joueur": ((0.0, -1.12, 1.63), (0.0, -0.02, 0.90), 26),
     "3_plateau": ((0.16, -0.62, 1.22), (-0.04, 0.12, 0.93), 24),
     "4_fronton": ((0.42, -0.62, 1.42), (0.0, 0.42, 1.27), 40),
+    "5_sommet": ((0.75, -0.55, 2.05), (0.0, 0.45, 1.72), 32),
 }
 
 
@@ -113,7 +114,24 @@ def materiau_sol():
     return m
 
 
+def decor_salle(nom_module):
+    salle = importlib.import_module(nom_module)
+    salle.construire_salle()
+    bpy.context.view_layer.update()
+    for o in list(bpy.data.objects):
+        if o.name.startswith("LUMIERE_TAVERNE_"):
+            lumiere("L_" + o.name, "POINT", o.matrix_world.translation, 25, (1.0, 0.55, 0.2), taille=0.08)
+    w = bpy.data.worlds.new("monde")
+    bpy.context.scene.world = w
+    bg = w.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (0.006, 0.004, 0.003, 1)
+    bg.inputs["Strength"].default_value = 1.0
+
+
 def decor():
+    if getattr(TABLE, "SALLE", None):
+        decor_salle(TABLE.SALLE)
+        return
     sol = bpy.data.meshes.new("sol")
     sol.from_pydata([(-4, -4, 0), (4, -4, 0), (4, 4, 0), (-4, 4, 0)], [], [(0, 1, 2, 3)])
     o = bpy.data.objects.new("SOL", sol)

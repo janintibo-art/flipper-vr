@@ -35,6 +35,9 @@ var vr_dernier_point := Vector2.ZERO
 var index_table := 0
 var lumieres_table: Array[Node] = []
 var manettes_vr := {}
+var salle_defaut: Node3D
+var salle_table: Node3D
+var lanternes: Array[OmniLight3D] = []
 
 
 func _ready() -> void:
@@ -85,6 +88,7 @@ func _charger_table(i: int) -> void:
 			l.queue_free()
 	lumieres_table.clear()
 	sons.charger_theme(String(info["sons"]))
+	_appliquer_salle(String(info.get("salle", "")))
 	var scene := load(String(info["modele"])) as PackedScene
 	table = scene.instantiate()
 	add_child(table)
@@ -104,6 +108,32 @@ func _charger_table(i: int) -> void:
 	if sonde:
 		sonde.update_mode = ReflectionProbe.UPDATE_ALWAYS
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: sonde.update_mode = ReflectionProbe.UPDATE_ONCE)
+
+
+func _appliquer_salle(chemin: String) -> void:
+	if salle_table != null and is_instance_valid(salle_table):
+		salle_table.queue_free()
+	salle_table = null
+	lanternes.clear()
+	salle_defaut.visible = chemin == ""
+	if chemin == "" or not ResourceLoader.exists(chemin):
+		salle_defaut.visible = true
+		return
+	salle_table = (load(chemin) as PackedScene).instantiate() as Node3D
+	add_child(salle_table)
+	var n := 0
+	for m in salle_table.find_children("LUMIERE_TAVERNE_*", "Node3D", true, false):
+		if mode_mobile and n >= 2:
+			break
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.6, 0.25)
+		l.light_energy = 1.4
+		l.omni_range = 4.5
+		l.shadow_enabled = false
+		salle_table.add_child(l)
+		l.global_position = (m as Node3D).global_position
+		lanternes.append(l)
+		n += 1
 
 
 func _sur_table_choisie(i: int) -> void:
@@ -235,6 +265,9 @@ func _appliquer_options(options: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	temps += delta
+	for k in lanternes.size():
+		var f := 0.88 + 0.07 * sin(temps * 7.3 + k * 1.7) + 0.05 * sin(temps * 13.1 + k * 0.9)
+		lanternes[k].light_energy = 1.4 * f
 	if camera_bureau and menu_ouvert and menu.mode == "principal":
 		var a := temps * 0.12
 		var pos := CENTRE_ORBITE + Vector3(sin(a) * 2.3, 0.55 + sin(temps * 0.21) * 0.15, cos(a) * 2.3)
@@ -368,7 +401,7 @@ func _boite(taille: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
 	mi.mesh = bm
 	mi.material_override = m
 	mi.position = pos
-	add_child(mi)
+	salle_defaut.add_child(mi)
 	return mi
 
 
@@ -384,10 +417,13 @@ func _neon(taille: Vector3, pos: Vector3, couleur: Color) -> void:
 	l.light_energy = 0.6
 	l.omni_range = 2.5
 	l.position = pos + Vector3(0, -0.1, 0.1)
-	add_child(l)
+	salle_defaut.add_child(l)
 
 
 func _creer_salle() -> void:
+	salle_defaut = Node3D.new()
+	salle_defaut.name = "SalleDefaut"
+	add_child(salle_defaut)
 	var sol := _materiau(Color(0.055, 0.048, 0.044), 0.3)
 	var bruit := FastNoiseLite.new()
 	bruit.frequency = 0.015
@@ -418,13 +454,13 @@ func _creer_salle() -> void:
 	contre.light_color = Color(0.45, 0.6, 1.0)
 	contre.light_energy = 1.2
 	contre.omni_range = 4.0
-	add_child(contre)
+	salle_defaut.add_child(contre)
 	var appoint := OmniLight3D.new()
 	appoint.position = Vector3(-2.2, 1.6, 1.6)
 	appoint.light_color = Color(1.0, 0.85, 0.7)
 	appoint.light_energy = 0.5
 	appoint.omni_range = 5.0
-	add_child(appoint)
+	salle_defaut.add_child(appoint)
 	if not mode_mobile:
 		sonde = ReflectionProbe.new()
 		sonde.position = Vector3(0, 1.4, -0.1)

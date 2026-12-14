@@ -59,6 +59,8 @@ Ajouter une table : un script Blender qui réutilise les outils de `generer_flip
 
 Rendus : `python3 blender/rendu_captures.py -- 48 pirate` (images dans `captures/pirate/`).
 
+Décor pirate (v0.7) : `blender/decor_pirate.py` (cordages, tentacules 3D, crâne, gouvernail, ancre, lanternes, île, peinture du fronton et des flancs). Salle taverne : `blender/generer_taverne.py` -> `assets/modeles/salle_taverne.glb`, chargée par la clé `salle` du catalogue `scripts/tables.gd` (les tables sans salle gardent la salle de base).
+
 ### Règles de L'Or du Kraken
 - 3 canons (cibles tombantes) : les baisser ouvre la CALE. Bille dans la cale = LOCK. 2 locks = ABORDAGE (multibille 3 billes).
 - Pendant l'abordage : rampes = JACKPOT, puis coffre = SUPER JACKPOT.
