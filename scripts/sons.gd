@@ -1,0 +1,93 @@
+extends Node3D
+
+const NOMS := [
+	"batte_haut", "batte_bas", "bumper", "sling", "cible", "cibles", "lanceur", "trou",
+	"ejection", "spinner", "couloir", "roulement", "rampe", "lock", "multibille", "jackpot",
+	"bille_perdue", "extra_ball", "ball_save", "demarrage", "game_over", "bonus_tick", "musique",
+]
+const NB_VOIX_3D := 16
+const NB_VOIX_2D := 4
+
+var flux := {}
+var voix_3d: Array[AudioStreamPlayer3D] = []
+var voix_2d: Array[AudioStreamPlayer] = []
+var prochaine_3d := 0
+var prochaine_2d := 0
+var musique: AudioStreamPlayer
+var volume_musique := -11.0
+var fin_attenuation := 0.0
+var temps := 0.0
+
+
+func _ready() -> void:
+	for nom in NOMS:
+		var chemin := "res://assets/sons/%s.wav" % nom
+		if ResourceLoader.exists(chemin):
+			flux[nom] = load(chemin)
+	for nom in ["roulement", "musique"]:
+		var w := flux.get(nom) as AudioStreamWAV
+		if w:
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_begin = 0
+			w.loop_end = int(w.get_length() * w.mix_rate)
+	for i in NB_VOIX_3D:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 1.6
+		p.max_distance = 12.0
+		p.attenuation_filter_cutoff_hz = 20500.0
+		add_child(p)
+		voix_3d.append(p)
+	for i in NB_VOIX_2D:
+		var p2 := AudioStreamPlayer.new()
+		add_child(p2)
+		voix_2d.append(p2)
+	musique = AudioStreamPlayer.new()
+	musique.stream = flux.get("musique")
+	musique.volume_db = volume_musique
+	add_child(musique)
+
+
+func demarrer_musique() -> void:
+	if musique.stream and not musique.playing:
+		musique.play()
+
+
+func jouer(nom: String, position_son: Vector3, volume_db: float = 0.0, hauteur: float = 1.0) -> void:
+	if not flux.has(nom):
+		return
+	var p := voix_3d[prochaine_3d]
+	prochaine_3d = (prochaine_3d + 1) % NB_VOIX_3D
+	p.stream = flux[nom]
+	p.global_position = position_son
+	p.volume_db = volume_db
+	p.pitch_scale = hauteur * randf_range(0.97, 1.03)
+	p.play()
+
+
+func jingle(nom: String, volume_db: float = -3.0, attenuer: float = 1.5) -> void:
+	if not flux.has(nom):
+		return
+	var p := voix_2d[prochaine_2d]
+	prochaine_2d = (prochaine_2d + 1) % NB_VOIX_2D
+	p.stream = flux[nom]
+	p.volume_db = volume_db
+	p.play()
+	fin_attenuation = maxf(fin_attenuation, temps + attenuer)
+
+
+func creer_roulement(parent: Node3D) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = flux.get("roulement")
+	p.unit_size = 1.2
+	p.volume_db = -60.0
+	parent.add_child(p)
+	if p.stream:
+		p.play()
+	return p
+
+
+func _process(delta: float) -> void:
+	temps += delta
+	if musique:
+		var cible := volume_musique - (9.0 if temps < fin_attenuation else 0.0)
+		musique.volume_db = move_toward(musique.volume_db, cible, delta * 30.0)

@@ -3,6 +3,7 @@ extends Node3D
 const SCENE_FLIPPER := preload("res://assets/modeles/flipper.glb")
 const SCRIPT_JEU := preload("res://scripts/jeu.gd")
 const SCRIPT_ECRAN := preload("res://scripts/ecran_dmd.gd")
+const SCRIPT_SONS := preload("res://scripts/sons.gd")
 
 const VUES := [
 	[Vector3(0.0, 1.62, 1.12), Vector3(0.0, 0.90, 0.02), 45.0],
@@ -14,6 +15,7 @@ const VUES := [
 var table: Node3D
 var jeu
 var ecran
+var sons
 var mode_vr := false
 var mode_mobile := false
 var camera_bureau: Camera3D
@@ -27,10 +29,13 @@ func _ready() -> void:
 	_creer_salle()
 	table = SCENE_FLIPPER.instantiate()
 	add_child(table)
+	sons = SCRIPT_SONS.new()
+	sons.name = "Sons"
+	add_child(sons)
 	jeu = SCRIPT_JEU.new()
 	jeu.name = "Jeu"
 	add_child(jeu)
-	jeu.preparer(table, mode_mobile)
+	jeu.preparer(table, mode_mobile, sons)
 	ecran = SCRIPT_ECRAN.new()
 	ecran.name = "EcranDMD"
 	add_child(ecran)

@@ -181,7 +181,7 @@ def eclairage():
     bm.to_mesh(me)
     bm.free()
     me.materials.append(bille)
-    for k, (x, y) in enumerate(((gf.PIVOT_G[0] + 0.05, 0.215), (-0.04, 0.62))):
+    for k, (x, y) in enumerate(((gf.PIVOT_G[0] + 0.05, 0.215), (0.02, 0.70), (-0.16, 0.50))):
         o = bpy.data.objects.new("BILLE_%d" % k, me)
         bpy.context.scene.collection.objects.link(o)
         o.parent = P
@@ -195,6 +195,7 @@ def rendre(echantillons=64, largeur=1280, hauteur=720, vues=None):
             o.hide_render = True
     transparent_cycles("vitre", (1.0, 1.0, 1.0), 0.03)
     transparent_cycles("rampe_acrylique", (0.82, 0.92, 1.0), 0.06)
+    transparent_cycles("rampe_ambre", (1.0, 0.78, 0.45), 0.06)
     decor()
     eclairage()
     sc = bpy.context.scene

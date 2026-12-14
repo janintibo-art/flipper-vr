@@ -8,6 +8,8 @@ Cibles : Meta Quest 3 (.apk), PC VR (.exe OpenXR) et PC classique (.exe bureau).
 - `blender/generer_flipper.py` : construit tout le flipper par script (caisse, pieds, fronton, écran, plateau, rampe, bumpers, battes, inserts, textures) et exporte `assets/modeles/flipper.glb`.
 - `blender/rendu_captures.py` : rendu photo (Cycles) dans `captures/`.
 - `blender/police_dmd.py` : police 5x7 de l'écran à points.
+- `outils/generer_sons.py` : synthétise tous les bruitages et la musique dans `assets/sons/` (python3 + numpy).
+- `scripts/sons.gd` : sons 3D positionnés sur le plateau, roulement des billes, musique.
 - `scenes/principal.tscn` + `scripts/principal.gd` : scène, salle de bar, éclairage, caméra PC ou VR.
 - `scripts/jeu.gd` : physique (Jolt, 240 Hz), battes, lanceur, bumpers, slings, cibles, rampe, score.
 - `scripts/ecran_dmd.gd` + `shaders/dmd.gdshader` : écran dot-matrix 128x32 couleur.
@@ -22,6 +24,14 @@ blender --background --python blender/generer_flipper.py
 ```
 blender --background --python blender/rendu_captures.py -- 64
 ```
+
+## Règles
+
+- 2 rampes (verte à droite, ambrée à gauche) : 25 000, une extra ball toutes les 4 rampes.
+- 2 trous LOCK : une bille bloquée dans chaque trou lance le MULTIBILLE (3 billes, ball save de 10 s).
+- En multibille : chaque rampe = JACKPOT 250 000, chaque trou = SUPER JACKPOT 100 000.
+- 3 cibles = 50 000, 3 couloirs du haut = multiplicateur de bonus (jusqu'à X5), spinner = 100 par tour.
+- Ball save de 10 s au début de chaque bille.
 
 ## Commandes
 

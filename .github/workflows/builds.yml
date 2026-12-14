@@ -94,24 +94,28 @@ jobs:
           touch android/build/.gdignore
           mkdir -p "$RUNNER_TEMP/vendors"
           dossier=""
-          for url in $(gh api repos/GodotVR/godot_openxr_vendors/releases/latest --jq '.assets[] | select(.name | endswith(".zip")) | .browser_download_url'); do
+          for url in $(gh api repos/GodotVR/godot_openxr_vendors/releases/latest --jq '[.assets[] | select(.name | endswith(".zip"))] | sort_by(.name | contains("addon") | not) | .[].browser_download_url'); do
             nom=$(basename "$url" .zip)
             wget -q "$url" -O "$RUNNER_TEMP/$nom.zip"
             unzip -q -o "$RUNNER_TEMP/$nom.zip" -d "$RUNNER_TEMP/vendors/$nom"
-            cfg=$(find "$RUNNER_TEMP/vendors/$nom" -path '*godotopenxrvendors/plugin.cfg' | head -n 1)
-            if [ -n "$cfg" ]; then
-              echo "Plugin vendors trouve dans : $url"
-              dossier=$(dirname "$cfg")
+            ext=$(find "$RUNNER_TEMP/vendors/$nom" -path '*addons/godotopenxrvendors/*.gdextension' | head -n 1)
+            if [ -n "$ext" ]; then
+              echo "Plugin vendors trouve dans : $url ($ext)"
+              dossier="${ext%%/addons/godotopenxrvendors/*}/addons/godotopenxrvendors"
               break
             fi
           done
           if [ -z "$dossier" ]; then
             echo "Plugin godotopenxrvendors introuvable dans la derniere release"
+            find "$RUNNER_TEMP/vendors" -maxdepth 5 | head -n 80
             exit 1
           fi
           mkdir -p addons
           cp -r "$dossier" addons/godotopenxrvendors
-          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/godotopenxrvendors/plugin.cfg")\n' >> project.godot
+          ls -la addons/godotopenxrvendors
+          if [ -f addons/godotopenxrvendors/plugin.cfg ]; then
+            printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/godotopenxrvendors/plugin.cfg")\n' >> project.godot
+          fi
           godot --headless --path . --import
 
       - name: Export Quest (apk)

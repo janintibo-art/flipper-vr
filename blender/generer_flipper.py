@@ -565,7 +565,14 @@ PIVOT_G = (CX - 0.088, 0.175)
 PIVOT_D = miroir(PIVOT_G)
 CENTRE_ARCHE = (0.0, L_PF - W_PF / 2)
 X_LANCEUR = 0.2215
-CIBLES_Y = [0.530, 0.585, 0.640]
+CIBLES_Y = [0.585, 0.635, 0.685]
+RAMPE_G_PTS = [(-0.103, 0.430, 0.0), (-0.122, 0.530, 0.030), (-0.138, 0.640, 0.056),
+               (-0.147, 0.760, 0.070), (-0.155, 0.855, 0.076), (-0.190, 0.905, 0.078),
+               (-0.228, 0.850, 0.072)]
+FIL_G_PTS = [(-0.228, 0.850, 0.072), (-0.229, 0.700, 0.058), (-0.228, 0.560, 0.044),
+             (-0.226, 0.470, 0.034), (-0.213, 0.415, 0.022), (-0.190, 0.382, 0.011)]
+TROUS = [(0.125, 0.665, (-0.55, -0.83)), (-0.035, 0.635, (0.35, -0.94))]
+SPINNER = (-0.2285, 0.600)
 RAMPE_PTS = [(0.045, 0.495, 0.0), (0.045, 0.60, 0.018), (0.047, 0.76, 0.050),
              (0.065, 0.905, 0.068), (0.110, 0.955, 0.070), (0.158, 0.905, 0.068),
              (0.180, 0.80, 0.062)]
@@ -577,6 +584,12 @@ INSERTS = [
     ("INSERT_RAMPE_2", "fleche", 0.045, 0.395, 0.016, 0.0, (0.1, 1.0, 0.25)),
     ("INSERT_RAMPE_3", "fleche", 0.045, 0.430, 0.016, 0.0, (0.1, 1.0, 0.25)),
     ("INSERT_ORBITE", "fleche", -0.2285, 0.385, 0.017, 0.0, (1.0, 0.45, 0.05)),
+    ("INSERT_RAMPEG_1", "fleche", -0.098, 0.300, 0.015, 0.25, (1.0, 0.75, 0.1)),
+    ("INSERT_RAMPEG_2", "fleche", -0.100, 0.335, 0.015, 0.25, (1.0, 0.75, 0.1)),
+    ("INSERT_RAMPEG_3", "fleche", -0.102, 0.370, 0.015, 0.25, (1.0, 0.75, 0.1)),
+    ("INSERT_LOCK_1", "cercle", 0.125, 0.622, 0.0085, 0.0, (0.2, 1.0, 0.9)),
+    ("INSERT_LOCK_2", "cercle", -0.045, 0.597, 0.0085, 0.0, (0.2, 1.0, 0.9)),
+    ("INSERT_JACKPOT", "cercle", CX, 0.515, 0.0125, 0.0, (1.0, 0.8, 0.15)),
     ("INSERT_CIBLE_1", "cercle", -0.172, CIBLES_Y[0], 0.0075, 0.0, (1.0, 0.85, 0.1)),
     ("INSERT_CIBLE_2", "cercle", -0.172, CIBLES_Y[1], 0.0075, 0.0, (1.0, 0.85, 0.1)),
     ("INSERT_CIBLE_3", "cercle", -0.172, CIBLES_Y[2], 0.0075, 0.0, (1.0, 0.85, 0.1)),
@@ -807,10 +820,17 @@ def texture_ecran():
     W, H = 128, 32
     grille = [[(0.0, 0.0, 0.0) for _ in range(W)] for _ in range(H)]
     orange = (1.0, 0.42, 0.08)
-    police_dmd.dessiner_texte(grille, "JOUEUR 1", 2, 1, (1.0, 0.75, 0.3))
-    police_dmd.dessiner_texte(grille, "BALLE 1", W - 2 - police_dmd.largeur_texte("BALLE 1"), 1, (1.0, 0.75, 0.3))
-    s = "1,250,430"
-    police_dmd.dessiner_texte(grille, s, (W - police_dmd.largeur_texte(s, 2)) // 2, 12, orange, 2)
+    for k in range(3):
+        r = 14 + k * 9
+        for a in range(360):
+            px = int(64 + r * 1.9 * math.cos(math.radians(a)))
+            py = int(16 + r * 0.5 * math.sin(math.radians(a)))
+            if 0 <= px < W and 0 <= py < H:
+                grille[py][px] = (0.25, 0.05, 0.35) if k else (0.5, 0.1, 0.6)
+    s = "MULTIBILLE"
+    police_dmd.dessiner_texte(grille, s, (W - police_dmd.largeur_texte(s, 2)) // 2, 4, (0.2, 1.0, 0.9), 2)
+    s = "2,480,150"
+    police_dmd.dessiner_texte(grille, s, (W - police_dmd.largeur_texte(s)) // 2, 22, orange)
     C = 8
     img = np.zeros((H * C, W * C, 3), dtype=np.float32)
     yy, xx = np.mgrid[0:C, 0:C].astype(np.float32)
@@ -853,6 +873,9 @@ def construire():
         "batte": mat("batte_plastique", (0.95, 0.93, 0.88), rugo=0.22),
         "vitre": mat("vitre", (0.85, 0.9, 0.95), rugo=0.0, alpha=0.06),
         "rampe": mat("rampe_acrylique", (0.55, 0.75, 1.0), rugo=0.03, alpha=0.32),
+        "rampe_ambre": mat("rampe_ambre", (1.0, 0.6, 0.25), rugo=0.03, alpha=0.34),
+        "trou": mat("trou_noir", (0.003, 0.003, 0.004), rugo=0.9),
+        "spinner": mat("spinner_metal", (0.85, 0.85, 0.88), metal=1.0, rugo=0.15),
         "plast_orange": mat("plastique_orange", (1.0, 0.35, 0.03), rugo=0.15, alpha=0.82, emission=(1.0, 0.3, 0.02), force=0.4),
         "plast_violet": mat("plastique_violet", (0.45, 0.08, 0.85), rugo=0.15, alpha=0.82, emission=(0.4, 0.05, 0.9), force=0.4),
         "plast_cyan": mat("plastique_cyan", (0.05, 0.6, 1.0), rugo=0.15, alpha=0.82, emission=(0.05, 0.5, 1.0), force=0.4),
@@ -1096,7 +1119,13 @@ def construire_plateau(P, M):
         vide("CAPTEUR_COULOIR_%d" % (i + 1), (x, 0.950, RAYON_BILLE), P)
     vide("CAPTEUR_ORBITE", (-0.205, 0.93, RAYON_BILLE), P)
     vide("CAPTEUR_RAMPE", (FIL_PTS[2][0], FIL_PTS[2][1], FIL_PTS[2][2] + RAYON_BILLE), P)
-    construire_rampe(P, M)
+    vide("CAPTEUR_RAMPE_G", (FIL_G_PTS[2][0], FIL_G_PTS[2][1], FIL_G_PTS[2][2] + RAYON_BILLE), P)
+    vide("CAPTEUR_SPINNER", (SPINNER[0], SPINNER[1], RAYON_BILLE), P)
+    construire_rampe(P, M, "", RAMPE_PTS, FIL_PTS, [(RAMPE_PTS[2], 0.028), (RAMPE_PTS[3], -0.028), (RAMPE_PTS[4], 0.028), (RAMPE_PTS[5], -0.028), (FIL_PTS[1], 0.028), (FIL_PTS[2], -0.028), (FIL_PTS[3], 0.028)])
+    construire_rampe(P, M, "_G", RAMPE_G_PTS, FIL_G_PTS, [(RAMPE_G_PTS[3], 0.028), (RAMPE_G_PTS[4], 0.03), (RAMPE_G_PTS[5], 0.0), (FIL_G_PTS[1], -0.022), (FIL_G_PTS[2], -0.022)], mat_rampe=M["rampe_ambre"])
+    for i, (x, y, d) in enumerate(TROUS):
+        construire_trou(i + 1, x, y, d, P, M)
+    construire_spinner(P, M)
     construire_battes(P, M)
     construire_tablier(P, M)
     construire_plastiques(P, M)
@@ -1106,8 +1135,11 @@ def construire_plateau(P, M):
         prisme(nom, pts, -0.001, 0.0004, m, P, lisse=None)
     for nom, x, y, coul in LUMIERES:
         vide(nom, (x, y, 0.012), P)
-    texte("TEXTE_TITRE_1", TITRE_1, 0.024, (-0.100, 0.600, 0.0003), M["or_deco"], P, espacement=1.15)
-    texte("TEXTE_TITRE_2", TITRE_2, 0.028, (-0.100, 0.568, 0.0003), M["or_deco"], P, espacement=1.2)
+    texte("TEXTE_TITRE_1", TITRE_1, 0.020, (0.118, 0.565, 0.0003), M["or_deco"], P, espacement=1.15)
+    texte("TEXTE_TITRE_2", TITRE_2, 0.024, (0.118, 0.538, 0.0003), M["or_deco"], P, espacement=1.2)
+    texte("TEXTE_LOCK_1", "LOCK", 0.0065, (0.125, 0.605, 0.0003), M["blanc_texte"], P)
+    texte("TEXTE_LOCK_2", "LOCK", 0.0065, (-0.045, 0.580, 0.0003), M["blanc_texte"], P)
+    texte("TEXTE_JACKPOT", "JACKPOT", 0.0065, (CX, 0.496, 0.0003), M["blanc_texte"], P)
     texte("TEXTE_TIR", "SHOOT AGAIN", 0.0075, (CX, 0.212, 0.0003), M["blanc_texte"], P)
     texte("TEXTE_EXTRA", "EXTRA BALL", 0.0065, (CX, 0.392, 0.0003), M["blanc_texte"], P)
     texte("TEXTE_RAMPE", "RAMPE", 0.009, (0.045, 0.335, 0.0003), M["blanc_texte"], P, rot=(0, 0, math.pi / 2))
@@ -1213,26 +1245,54 @@ def construire_lanceur(P, M):
     boite("LANCEUR_GUIDE", 0.02, 0.012, 0.03, (x, -0.004, 0.015), M["chrome_satin"], P, biseau=0.002)
 
 
-def construire_rampe(P, M):
+def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None):
     lw = 0.023
     profil_u = profil_courbe("PROFIL_RAMPE", [([(-lw - 0.002, 0.024), (-lw, 0.024), (-lw, 0.0015), (lw, 0.0015), (lw, 0.024), (lw + 0.002, 0.024), (lw + 0.002, -0.0005), (-lw - 0.002, -0.0005)], True)])
-    r = courbe("RAMPE", RAMPE_PTS, P, M["rampe"], profil=profil_u)
+    r = courbe("RAMPE" + suffixe, pts_plast, P, mat_rampe or M["rampe"], profil=profil_u)
     convertir(r)
     cercle = lambda cx, cy, rr: ([(cx + rr * math.cos(2 * math.pi * k / 10), cy + rr * math.sin(2 * math.pi * k / 10)) for k in range(10)], True)
     profil_fil = profil_courbe("PROFIL_FIL", [cercle(-0.0085, 0.0, 0.0013), cercle(0.0085, 0.0, 0.0013), cercle(-0.017, 0.016, 0.0013), cercle(0.017, 0.016, 0.0013)])
-    f = courbe("RAMPE_FIL", FIL_PTS, P, M["chrome"], profil=profil_fil)
+    f = courbe("RAMPE_FIL" + suffixe, pts_fil, P, M["chrome"], profil=profil_fil)
     convertir(f)
     profil_col = profil_courbe("PROFIL_COL", [([(-lw - 0.004, 0.035), (-lw, 0.035), (-lw, 0.0), (lw, 0.0), (lw, 0.035), (lw + 0.004, 0.035), (lw + 0.004, -0.004), (-lw - 0.004, -0.004)], True)])
-    pts_col = RAMPE_PTS[:-1] + [(p[0], p[1], p[2] - 0.0005) for p in FIL_PTS]
-    pts_col[0] = (RAMPE_PTS[0][0], RAMPE_PTS[0][1] - 0.012, -0.003)
-    c = courbe("COL_RAMPE", pts_col, P, MAT_COL, profil=profil_col)
+    pts_col = pts_plast[:-1] + [(p[0], p[1], p[2] - 0.0005) for p in pts_fil]
+    x0, y0 = pts_plast[0][0], pts_plast[0][1]
+    dx, dy = pts_plast[1][0] - x0, pts_plast[1][1] - y0
+    n = math.hypot(dx, dy)
+    pts_col[0] = (x0 - dx / n * 0.012, y0 - dy / n * 0.012, -0.003)
+    c = courbe("COL_RAMPE" + suffixe, pts_col, P, MAT_COL, profil=profil_col)
     convertir(c)
     for o in (profil_u, profil_fil, profil_col):
         bpy.data.objects.remove(o, do_unlink=True)
-    for i, p in enumerate(RAMPE_PTS[2:6] + FIL_PTS[1:4]):
-        cylindre("RAMPE_SUPPORT_%d" % i, 0.0025, max(0.004, p[2] - 0.001), (p[0] + (0.028 if i % 2 == 0 else -0.028), p[1], 0), M["chrome_satin"], P, segments=10)
-    bm = bm_prisme([(0.045 - lw, 0.478), (0.045 + lw, 0.478), (0.045 + lw, 0.497), (0.045 - lw, 0.497)], 0.0, 0.0012)
-    objet_bm("RAMPE_LANGUETTE", bm, M["chrome_satin"], P)
+    for i, (p, dec) in enumerate(supports):
+        cylindre("RAMPE%s_SUPPORT_%d" % (suffixe, i), 0.0025, max(0.004, p[2] - 0.001), (p[0] + dec, p[1], 0), M["chrome_satin"], P, segments=10)
+    ang = math.atan2(dy, dx) - math.pi / 2
+    c_, s_ = math.cos(ang), math.sin(ang)
+    lang = [(-lw, -0.017), (lw, -0.017), (lw, 0.002), (-lw, 0.002)]
+    lang = [(x0 + px * c_ - py * s_, y0 + px * s_ + py * c_) for px, py in lang]
+    objet_bm("RAMPE%s_LANGUETTE" % suffixe, bm_prisme(lang, 0.0, 0.0012), M["chrome_satin"], P)
+
+
+def construire_trou(i, x, y, d, P, M):
+    nom = "TROU_%d" % i
+    vide(nom, (x, y, 0), P)
+    vide(nom + "_DIR", (x + d[0] * 0.05, y + d[1] * 0.05, 0), P)
+    cylindre(nom + "_FOND", 0.0175, 0.0006, (x, y, -0.0001), M["trou"], P, segments=40)
+    tore(nom + "_BAGUE", 0.0185, 0.0016, (x, y, 0.0008), M["chrome"], P)
+    a0 = math.atan2(-d[1], -d[0])
+    arc = [(x + 0.024 * math.cos(a0 + t), y + 0.024 * math.sin(a0 + t)) for t in np.linspace(-1.3, 1.3, 14)]
+    mur(nom + "_ECRAN", arc, 0.0025, 0.022, M["chrome_satin"], P, collision=False)
+
+
+def construire_spinner(P, M):
+    x, y = SPINNER
+    for s in (-1, 1):
+        cylindre("SPINNER_MONTANT_%d" % (s + 1), 0.0016, 0.032, (x + s * 0.024, y, 0), M["chrome"], P, segments=8)
+    cylindre("SPINNER_AXE", 0.0014, 0.050, (x - 0.025, y, 0.031), M["chrome"], P, segments=8, axe="X")
+    v = vide("SPINNER_VOLET", (x, y, 0.031), P)
+    bm = bm_boite(0.040, 0.0015, 0.020, (0, 0, -0.0105), biseau=0.0005, segments=1)
+    objet_bm("SPINNER_PLAQUE", bm, M["spinner"], v)
+    texte("SPINNER_MOTIF", "SF", 0.010, (0, -0.0009, -0.011), M["or_deco"], v, rot=(math.pi / 2, 0, 0))
 
 
 def forme_batte(longueur=0.075, r1=0.0115, r2=0.0058, n=14):
@@ -1289,10 +1349,6 @@ def construire_plastiques(P, M):
             v = (Vector(p) - Vector((cx, cy)))
             contour.append(tuple(Vector(p) + v.normalized() * 0.016))
         prisme(nom, contour, 0.046, 0.049, m, P, biseau=0.001)
-    haut_g = [(-0.214, 0.66), (-0.186, 0.66), (-0.172, 0.75), (-0.150, 0.79), (-0.175, 0.83), (-0.214, 0.80)]
-    prisme("PLASTIQUE_ORBITE", haut_g, 0.046, 0.049, M["plast_cyan"], P, biseau=0.001)
-    for k, p in enumerate((haut_g[1], haut_g[3])):
-        cylindre("PLASTIQUE_ORBITE_ENTRETOISE_%d" % k, 0.004, 0.046, (p[0] - 0.006, p[1], 0), M["chrome_satin"], P, segments=6)
     guide_h = [(-0.165, 0.905), (-0.150, 0.905), (0.010, 0.905), (0.025, 0.905), (0.025, 0.920), (-0.165, 0.920)]
     prisme("PLASTIQUE_COULOIRS", [(-0.168, 0.985), (0.010, 0.985), (0.010, 1.0), (-0.168, 1.0)], 0.036, 0.039, M["plast_orange"], P, biseau=0.001)
 
