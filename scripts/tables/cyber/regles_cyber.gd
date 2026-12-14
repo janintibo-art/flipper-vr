@@ -601,7 +601,8 @@ func _maj_table(delta: float) -> void:
 				var d := tete.global_position.distance_to(b.global_position)
 				if d < proche:
 					proche = d
-					var local := tete.get_parent().global_transform.basis.inverse() * (b.global_position - tete.global_position)
+					var parent_tete := tete.get_parent() as Node3D
+					var local: Vector3 = parent_tete.global_transform.basis.inverse() * (b.global_position - tete.global_position)
 					cible_lacet = clampf(atan2(local.x, local.z), -1.2, 1.2)
 		lacet_tete = lerp_angle(lacet_tete, cible_lacet, minf(1.0, delta * 5.0))
 		tete.transform = Transform3D(tete_repos.basis * Basis(Vector3.UP, lacet_tete), tete_repos.origin)
