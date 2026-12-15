@@ -418,23 +418,28 @@ func _capturer(b: RigidBody3D, t: Dictionary) -> void:
 		await _port(b, t)
 
 
-func _terminal(b: RigidBody3D, t: Dictionary) -> void:
+func _ejecter_sur(b, t: Dictionary) -> void:
+	if is_instance_valid(b):
+		_ejecter(b, t)
+
+
+func _terminal(b, t: Dictionary) -> void:
 	if not en_jeu:
 		await get_tree().create_timer(0.8, false).timeout
-		_ejecter(b, t)
+		_ejecter_sur(b, t)
 		return
 	if multibille:
 		_ajouter_score(100000)
 		_annoncer("jackpot", "DONNEES", Color(0.3, 1.0, 0.5), 100000)
 		_jingle("jackpot", -3.0, 2.0)
 		await get_tree().create_timer(1.0, false).timeout
-		_ejecter(b, t)
+		_ejecter_sur(b, t)
 		return
 	if not terminal_pret:
 		_ajouter_score(15000)
 		_son("hack", t["centre"], -8.0)
 		await get_tree().create_timer(0.8, false).timeout
-		_ejecter(b, t)
+		_ejecter_sur(b, t)
 		return
 	terminal_pret = false
 	var tirage_hack := randi() % HACKS.size()
@@ -464,10 +469,10 @@ func _terminal(b: RigidBody3D, t: Dictionary) -> void:
 	_annoncer("hack", nom_hack, Color(0.3, 1.0, 0.5), int(hack[1]))
 	_jingle("hack", -2.0, 2.5)
 	await get_tree().create_timer(2.2, false).timeout
-	_ejecter(b, t)
+	_ejecter_sur(b, t)
 
 
-func _port(b: RigidBody3D, t: Dictionary) -> void:
+func _port(b, t: Dictionary) -> void:
 	_ajouter_score(20000)
 	if en_jeu:
 		if noyau_actif:
@@ -478,7 +483,7 @@ func _port(b: RigidBody3D, t: Dictionary) -> void:
 			_annoncer("noyau", "NOYAU ACTIVE", Color(1.0, 0.25, 0.8), 0)
 			_son("noyau", noyau_centre, -4.0)
 	await get_tree().create_timer(0.9, false).timeout
-	_ejecter(b, t)
+	_ejecter_sur(b, t)
 
 
 func _saisir_noyau(b: RigidBody3D) -> void:

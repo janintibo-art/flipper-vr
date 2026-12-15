@@ -41,7 +41,7 @@ def miroir(p):
 
 GUIDE_G = [(-0.235, 0.385), (-0.235, 0.245), (-0.113, 0.191)]
 GUIDE_D = [miroir(p) for p in GUIDE_G]
-SLING_G = [(-0.192, 0.365), (-0.192, 0.262), (-0.121, 0.226)]
+SLING_G = [(-0.189, 0.365), (-0.189, 0.296), (-0.121, 0.240)]
 SLING_D = [miroir(p) for p in SLING_G]
 PIVOT_G = (CX - 0.088, 0.175)
 PIVOT_D = miroir(PIVOT_G)
@@ -60,7 +60,8 @@ TROU_TERMINAL = (0.145, 0.700, (-0.55, -0.83))
 TROU_PORT = (-0.175, 0.450, (0.55, -0.83))
 NOYAU = (-0.030, 0.480)
 R_NOYAU = 0.030
-TOMBANTES_X = [-0.066, -0.042, -0.018, 0.006]
+TOMBANTES_X = [-0.070, -0.046, -0.022, 0.002]
+TOMBANTES_BORDS = [-0.084, 0.015]
 TOMBANTES_Y = 0.615
 CIBLES_X = [-0.118, -0.095, -0.072]
 CIBLES_Y = 0.760
@@ -69,16 +70,16 @@ COULOIRS_X = [-0.105, -0.060, -0.015]
 SEPARATEURS_X = [-0.1275, -0.0825, -0.0375, 0.0075]
 TETE_IA = (0.036, 0.826)
 SLOTS = [(-0.062, 0.810, 0.057), (-0.090, 0.813, 0.057), (-0.118, 0.816, 0.057)]
-RAMPE_G_PTS = [(-0.125, 0.500, 0.0), (-0.150, 0.620, 0.030), (-0.165, 0.740, 0.055), (-0.180, 0.850, 0.070),
-               (-0.200, 0.930, 0.077), (-0.235, 0.965, 0.078), (-0.262, 0.930, 0.078)]
-FIL_G_PTS = [(-0.262, 0.930, 0.078), (-0.274, 0.780, 0.066), (-0.268, 0.640, 0.054), (-0.250, 0.540, 0.042),
+RAMPE_G_PTS = [(-0.125, 0.500, 0.0), (-0.150, 0.620, 0.028), (-0.165, 0.740, 0.050), (-0.180, 0.850, 0.064),
+               (-0.200, 0.930, 0.070), (-0.235, 0.965, 0.071), (-0.262, 0.930, 0.071)]
+FIL_G_PTS = [(-0.262, 0.930, 0.071), (-0.274, 0.780, 0.062), (-0.268, 0.640, 0.054), (-0.250, 0.540, 0.042),
              (-0.230, 0.460, 0.024), (-0.221, 0.410, 0.010)]
-RAMPE_D_PTS = [(0.075, 0.530, 0.0), (0.078, 0.640, 0.025), (0.085, 0.780, 0.055), (0.100, 0.900, 0.070),
-               (0.140, 0.960, 0.075), (0.180, 0.930, 0.072), (0.200, 0.840, 0.066)]
-FIL_D_PTS = [(0.200, 0.840, 0.066), (0.228, 0.720, 0.058), (0.232, 0.600, 0.050), (0.222, 0.500, 0.038),
+RAMPE_D_PTS = [(0.075, 0.530, 0.0), (0.078, 0.640, 0.025), (0.085, 0.780, 0.052), (0.100, 0.900, 0.065),
+               (0.140, 0.960, 0.069), (0.180, 0.930, 0.068), (0.200, 0.840, 0.064)]
+FIL_D_PTS = [(0.200, 0.840, 0.064), (0.228, 0.720, 0.058), (0.232, 0.600, 0.050), (0.222, 0.500, 0.038),
              (0.205, 0.440, 0.020), (0.199, 0.400, 0.008)]
 RAMPE_C_PTS = [(-0.030, 0.645, 0.0), (-0.030, 0.700, 0.014), (-0.030, 0.755, 0.030), (-0.030, 0.800, 0.042)]
-FLASHERS = [(-0.165, 1.030), (0.060, 1.035)]
+FLASHERS = [(-0.178, 1.028), (0.060, 1.035)]
 
 TEINTES_TRANSPARENTS = {
     "vitre": ((1.0, 1.0, 1.0), 0.02),
@@ -231,11 +232,11 @@ def texture_plateau():
         a = 2 * math.pi * k / 24
         t.segment((cx + 0.056 * math.cos(a), cy + 0.056 * math.sin(a)), (cx + (0.066 if k % 2 else 0.062) * math.cos(a), cy + (0.066 if k % 2 else 0.062) * math.sin(a)), 0.0014, (0.2, 0.7, 0.8), 0.7)
     t.lueur(cx, cy, 0.09, (0.25, 0.02, 0.2), 0.8)
-    t.polygone([(-0.085, 0.603), (0.025, 0.603), (0.025, 0.628), (-0.085, 0.628)], (0.15, 0.0, 0.02), 0.9)
-    for k in range(12):
-        x = -0.085 + k * 0.01
+    t.polygone([(-0.089, 0.603), (0.017, 0.603), (0.017, 0.628), (-0.089, 0.628)], (0.15, 0.0, 0.02), 0.9)
+    for k in range(11):
+        x = -0.089 + k * 0.01
         t.segment((x, 0.603), (x + 0.01, 0.628), 0.003, (0.6, 0.05, 0.05), 0.6)
-    t.polyligne([(-0.085, 0.603), (0.025, 0.603), (0.025, 0.628), (-0.085, 0.628)], 0.0015, ROUGE, 0.9, ferme=True)
+    t.polyligne([(-0.089, 0.603), (0.017, 0.603), (0.017, 0.628), (-0.089, 0.628)], 0.0015, ROUGE, 0.9, ferme=True)
     t.polygone([(X_LANCEUR, 0.0), (W_PF / 2, 0.0), (W_PF / 2, HAUT_LANCEUR), (X_LANCEUR, HAUT_LANCEUR)], (0.03, 0.025, 0.0), 0.95)
     for k in range(48):
         y = 0.01 + k * 0.018
@@ -511,7 +512,8 @@ def construire_plateau(P, M):
     for nom, pts, m in (("ORBITE_G", ORBITE_G, M["neon_cyan"]), ("ORBITE_D", ORBITE_D, M["neon_magenta"]),
                         ("SORTIE_G", SORTIE_G, M["neon_cyan"]), ("SORTIE_D", SORTIE_D, M["neon_magenta"]),
                         ("OUTLANE_G", OUTLANE_G, M["neon_jaune"])):
-        mur(nom, pts, 0.007, MUR_H, M["caisse"], P)
+        mur(nom, pts, 0.007, MUR_H, M["caisse"], P, collision=False)
+        prisme("COL_" + nom, gf.contour_epais(pts, 0.007), -0.005, MUR_H + 0.001, COL, P, lisse=None)
         dc.neon("NEON_" + nom, [(p[0], p[1], MUR_H + 0.002) for p in pts], 0.0019, m, P, n=4)
     for nom, pts, m in (("GUIDE_G", GUIDE_G, M["neon_cyan"]), ("GUIDE_D", GUIDE_D, M["neon_magenta"])):
         mur(nom, pts, 0.006, MUR_H, M["chrome_noir"], P)
@@ -547,6 +549,7 @@ def construire_plateau(P, M):
             bord = [tuple(p + Vector((-tang[i].y, tang[i].x, 0)).normalized() * cote * 0.0245 + Vector((0, 0, 0.0245))) for i, p in enumerate(lisse)]
             dc.neon("NEON_RAMPE%s_%d" % (suffixe, cote + 1), bord[::2] + [bord[-1]], 0.0011, m, P, n=3, seg=6)
     construire_rampe_chambre(P, M)
+    anti_pieges(P, M)
     for i, (x, y, d) in enumerate((TROU_TERMINAL, TROU_PORT)):
         construire_trou(i + 1, x, y, d, P, M)
     construire_terminal(P, M)
@@ -582,7 +585,7 @@ def construire_rampe_chambre(P, M):
         bpy.data.objects.remove(o, do_unlink=True)
     x, y1, z1 = pts[-1]
     boite("RAMPE_C_FOND", 2 * lw + 0.004, 0.004, 0.030, (x, y1 + 0.002, z1 + 0.014), M["chrome_noir"], P, biseau=0.001)
-    prisme("COL_RAMPE_C_FOND", [(x - lw - 0.004, y1), (x + lw + 0.004, y1), (x + lw + 0.004, y1 + 0.006), (x - lw - 0.004, y1 + 0.006)], z1 - 0.01, 0.10, gf.MAT_COL, P, lisse=None)
+    prisme("COL_RAMPE_C_FOND", [(x - lw - 0.004, y1), (x + lw + 0.004, y1), (x + lw + 0.004, y1 + 0.006), (x - lw - 0.004, y1 + 0.006)], -0.005, 0.10, gf.MAT_COL, P, lisse=None)
     for k, (p, dx) in enumerate(((pts[2], 0.029), (pts[3], -0.029), (pts[3], 0.029))):
         cylindre("RAMPE_C_SUPPORT_%d" % k, 0.0025, p[2] - 0.001, (p[0] + dx, p[1], 0), M["chrome_satin"], P, segments=10)
     lang = [(x - lw, pts[0][1] - 0.017), (x + lw, pts[0][1] - 0.017), (x + lw, pts[0][1] + 0.002), (x - lw, pts[0][1] + 0.002)]
@@ -598,6 +601,24 @@ def construire_rampe_chambre(P, M):
         col_poteau("COL_TUBE_LOCK_PIED_%d" % k, x2, 0.814, 0.0035, P)
     dc.neon("NEON_RAMPE_C_G", [(x - 0.0245, pts[0][1] + 0.01, 0.025), (x - 0.0245, y1, z1 + 0.0245)], 0.0011, M["neon_magenta"], P, seg=6)
     dc.neon("NEON_RAMPE_C_D", [(x + 0.0245, pts[0][1] + 0.01, 0.025), (x + 0.0245, y1, z1 + 0.0245)], 0.0011, M["neon_magenta"], P, seg=6)
+
+
+def anti_pieges(P, M):
+    for k, p in enumerate((ORBITE_G[0], ORBITE_D[0], GUIDE_G[0], GUIDE_D[0])):
+        prisme("COL_POINTE_%d" % k, forme_cercle(p[0], p[1], 0.0045, 12), -0.005, MUR_H + 0.001, gf.MAT_COL, P, lisse=None)
+        if k < 2:
+            poteau("POINTE_%d" % k, p, P, M, h=MUR_H + 0.002)
+    for i, x in enumerate(SEPARATEURS_X):
+        for y in (1.035, 1.082):
+            col_poteau("COL_POINTE_COULOIR_%d_%d" % (i, int(y * 1000)), x, y, 0.0042, P)
+    mur("DEFLECTEUR_TOMBANTES", [(-0.003, 0.656), (TOMBANTES_BORDS[1] + 0.002, 0.624)], 0.004, 0.026, M["chrome_noir"], P)
+    mur("DEFLECTEUR_TOMBANTES_G", [(-0.059, 0.652), (TOMBANTES_BORDS[0] - 0.002, 0.624)], 0.004, 0.026, M["chrome_noir"], P)
+    for k, x in enumerate((CIBLES_X[0] + 0.006, CIBLES_X[2] - 0.004)):
+        vide("CAPTEUR_POCHE_%d" % (k + 1), (x, CIBLES_Y + 0.020, RAYON_BILLE), P)
+    x = RAMPE_C_PTS[0][0]
+    bloc = [(x - 0.0255, 0.740), (x + 0.0255, 0.740), (x + 0.0255, 0.807), (x - 0.0255, 0.807)]
+    prisme("COL_SOUS_RAMPE_C", bloc, -0.005, 0.021, gf.MAT_COL, P, lisse=None)
+    prisme("SOUS_RAMPE_C", bloc, 0.0, 0.020, M["chrome_noir"], P, biseau=0.001)
 
 
 def construire_bumper(i, x, y, m_chapeau, P, M):
@@ -652,15 +673,14 @@ def construire_terminal(P, M):
 
 def construire_tombantes(P, M):
     y = TOMBANTES_Y
-    boite("TOMBANTES_FENTE", 0.104, 0.014, 0.0008, (-0.030, y, 0.0002), M["noir_mat"], P)
+    boite("TOMBANTES_FENTE", 0.100, 0.014, 0.0008, (-0.034, y, 0.0002), M["noir_mat"], P)
     for i, x in enumerate(TOMBANTES_X):
         nom = "TOMBANTE_%d" % (i + 1)
         o = boite(nom, 0.022, 0.005, 0.026, (x, y, 0.013), M["tombante"], P, biseau=0.0012)
         boite(nom + "_BANDE", 0.022, 0.0008, 0.004, (0, -0.0028, 0.006), M["neon_jaune"], o)
         texte(nom + "_SIGNE", "!", 0.012, (0, -0.0029, -0.003), M["blanc_texte"], o, rot=(math.pi / 2, 0, 0))
         prisme("COL_" + nom, [(x - 0.0115, y - 0.004), (x + 0.0115, y - 0.004), (x + 0.0115, y + 0.004), (x - 0.0115, y + 0.004)], -0.005, 0.10, gf.MAT_COL, P, lisse=None)
-    for s in (-1, 1):
-        x = -0.030 + s * 0.050
+    for s, x in zip((-1, 1), TOMBANTES_BORDS):
         poteau("TOMBANTES_POTEAU_%d" % (s + 1), (x, y), P, M, h=0.03)
         prisme("COL_TOMBANTES_BORD_%d" % (s + 1), gf.contour_epais([(x, y - 0.004), (x, y + 0.004)], 0.004), -0.005, 0.10, gf.MAT_COL, P, lisse=None)
 

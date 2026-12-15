@@ -1,5 +1,5 @@
 ﻿#define NomJeu "Stellar Forge VR"
-#define VersionJeu "0.9"
+#define VersionJeu "0.13"
 
 [Setup]
 AppId={{8F3C2A51-6B7D-4E19-9C2E-5A1F0B7D3E42}

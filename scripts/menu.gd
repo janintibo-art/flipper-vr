@@ -13,7 +13,7 @@ const LOGO := preload("res://assets/interface/logo.png")
 const POLICE := preload("res://assets/polices/Inter-SemiBold.otf")
 const POLICE_TITRE := preload("res://assets/polices/InterDisplay-BlackItalic.otf")
 const FICHIER_OPTIONS := "user://options.cfg"
-const VERSION := "v0.9"
+const VERSION := "v0.13"
 
 var mode := "principal"
 var options := {"musique": 0.8, "effets": 0.9, "qualite": 1, "table": 0}

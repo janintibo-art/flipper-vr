@@ -513,8 +513,13 @@ func _recherche_bille(b: RigidBody3D, x: float, y: float) -> void:
 			if String(cote).length() == 1 and b.global_position.distance_to(repos.origin) < 0.11:
 				bercee = true
 		if not bercee:
+			var essai := int(b.get_meta("recherches", 0)) + 1
+			b.set_meta("recherches", essai)
 			var vers_centre := -signf(x) if absf(x) > 0.02 else 1.0
-			b.linear_velocity = dir_haut * 0.35 + dir_droite * vers_centre * 0.45 + normale * 0.25
+			if essai % 2 == 0:
+				b.linear_velocity = -dir_haut * 0.3 + dir_droite * randf_range(-0.5, 0.5) + normale * 0.2
+			else:
+				b.linear_velocity = dir_haut * 0.35 + dir_droite * vers_centre * 0.45 + normale * 0.25
 			print("Recherche de bille : x=%.3f y=%.3f" % [x, y])
 	b.set_meta("immobile", t)
 
@@ -632,11 +637,22 @@ func _maj_capteurs() -> void:
 		for nom in capteurs:
 			var c: Vector3 = capteurs[nom]
 			if p.distance_to(c) < 0.022:
+				if String(nom).begins_with("CAPTEUR_POCHE"):
+					_poche(b)
+					continue
 				var cle := "%s_%d" % [nom, b.get_instance_id()]
 				var dernier: float = delais.get(cle, -10.0)
 				if temps - dernier > 0.8:
 					delais[cle] = temps
 					_capteur(nom, b)
+
+
+func _poche(b: RigidBody3D) -> void:
+	if b.linear_velocity.length() > 0.15 or temps < float(b.get_meta("fin_poche", 0.0)):
+		return
+	b.set_meta("fin_poche", temps + 0.6)
+	b.linear_velocity = dir_haut * 0.9 + dir_droite * randf_range(-0.25, 0.25) + normale * 0.1
+	_son("kickback", b.global_position, -10.0, 1.4)
 
 
 func _capteur(nom: String, b: RigidBody3D) -> void:

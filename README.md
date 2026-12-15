@@ -55,6 +55,7 @@ Le menu principal propose 10 emplacements de tables (flèches < et >). Le catalo
 | Stellar Forge | `blender/generer_flipper.py` -> `assets/modeles/flipper.glb` | `scripts/jeu.gd` | `scripts/ecran_dmd.gd` | `assets/sons/` |
 | L'Or du Kraken | `blender/generer_pirate.py` -> `assets/modeles/pirate.glb` | `scripts/tables/pirate/regles_pirate.gd` | `scripts/tables/pirate/ecran_pirate.gd` | `assets/sons/pirate/` (`outils/generer_sons_pirate.py`) |
 | Neon Circuit | `blender/generer_cyber.py` -> `assets/modeles/cyber.glb` | `scripts/tables/cyber/regles_cyber.gd` | `scripts/tables/cyber/ecran_cyber.gd` | `assets/sons/cyber/` (`outils/generer_sons_cyber.py`) |
+| Sakura Strike | `blender/generer_manga.py` -> `assets/modeles/manga.glb` | `scripts/tables/manga/regles_manga.gd` | `scripts/tables/manga/ecran_manga.gd` | `assets/sons/manga/` (`outils/generer_sons_manga.py`) |
 
 Ajouter une table : un script Blender qui réutilise les outils de `generer_flipper.py`, un script de règles qui hérite de `jeu.gd`, un écran qui hérite de `ecran_dmd.gd`, un dossier de sons (les sons absents reprennent ceux de `assets/sons/`), puis une entrée dans `scripts/tables.gd`.
 
@@ -86,3 +87,14 @@ Décor : `blender/decor_cyber.py` (néons, immeubles, drone, tête d'IA, tube de
 - Orbite gauche puis droite (ou l'inverse) en moins de 2,5 s = BOUCLE NEON.
 - KICKBACK à gauche, RÉINJECTION à droite (la bille perdue repart du lanceur), porte à sens unique en haut du couloir de lancement.
 - La tête d'IA suit la bille des yeux et sa visière change de couleur, le drone flotte en haut à droite.
+
+## Sakura Strike (table manga, v0.13)
+Même plateau large que Neon Circuit (4 battes), habillé en manga : plateau papier avec lignes de vitesse et trames, plastiques illustrés (héros, dragon, torii, DOKAN!), caisse laquée rouge, torii et pagode sur le fronton, salle « manga kissa » (`blender/generer_salle_manga.py` -> `assets/modeles/salle_manga.glb`).
+- 4 masques ONI tombants : les abattre ouvre le DOJO (rampe centrale). 3 billes au dojo = COMBAT FINAL (multibille 4 billes, jackpots sur les rampes, super jackpot au dojo).
+- Cibles K-E-N : préparent le SANCTUAIRE (trou à droite), qui tire un omikuji au hasard (daikichi, orbe de ki, kickback, 2e vie, ball save, bonus, lettre, oni KO, extra ball).
+- TORII (trou à gauche) : allume l'ORBE DE KI, qui retient la bille 2 s ; 3 charges = ULTRA KI (+1 bille).
+- Lettres S-A-K-U-R-A (rampes, orbites, spinner, couloirs Z-E-N) = HISSATSU (points x3 pendant 30 s).
+- COMBO : chaque tir réussi moins de 3 s après le précédent ajoute un coup ; 3, 5, 8, 12, 16, 20 et 30 HITS donnent 5 000 x le nombre de coups.
+- Orbite gauche puis droite en moins de 2,5 s = TORNADE.
+- Le dragon suit la bille des yeux (ils changent de couleur selon le mode), la lanterne se balance en haut à droite.
+- Régénérer : `python3 blender/generer_manga.py`, `python3 blender/generer_salle_manga.py`, `python3 outils/generer_sons_manga.py`, rendus `python3 blender/rendu_captures.py -- 48 manga`.

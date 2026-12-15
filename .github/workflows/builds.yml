@@ -56,6 +56,7 @@ jobs:
           timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=stellar
           timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=pirate
           timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=cyber
+          timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan --xr-mode off -- --capture --table=manga
           ls -laR captures_godot
 
       - name: Publier les captures
