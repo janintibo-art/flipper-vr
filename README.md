@@ -130,3 +130,8 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Le réglage « Lumières du flipper » assombrit aussi les couleurs de la table quand on le baisse ; Neon Circuit, Sakura Strike, Machu Picchu et Pixel Quest sont 20 % plus sombres.
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
+
+## v0.19 : Stellar Forge enrichie (`blender/stellar_riche.py`, `scripts/tables/stellar/`)
+- TUBE DE FORGE : une bille qui entre dans un trou LOCK remonte dans un tube de verre cerclé de cuivre jusqu'au RÉSERVOIR (coin haut gauche). Les billes bloquées restent visibles dans le réservoir et redescendent au multibille ; hors lock, la bille fait le voyage et ressort en haut du plateau.
+- Deux fours à marteau derrière les trous (le marteau frappe à chaque capture), mobile de planètes au-dessus des bumpers.
+- Échelle FORGE (rampe gauche) : FER, CUIVRE, BRONZE, ACIER, ARGENT, OR, puis ETOILE FORGEE (250 000). Échelle RAMPE (rampe droite) : 10K à 150K puis EXTRA BALL.

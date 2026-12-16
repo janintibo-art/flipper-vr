@@ -6,7 +6,7 @@ const LISTE := [
 		"nom": "STELLAR FORGE",
 		"accroche": "Forge d'étoiles, rampes et multibille cosmique",
 		"modele": "res://assets/modeles/flipper.glb",
-		"regles": "res://scripts/jeu.gd",
+		"regles": "res://scripts/tables/stellar/regles_stellar.gd",
 		"ecran": "res://scripts/ecran_dmd.gd",
 		"sons": "",
 		"apercu": "res://assets/interface/tables/stellar.jpg",

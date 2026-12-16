@@ -636,6 +636,20 @@ def forme_fleche(x, y, s, rot):
     return [(x + (px * c - py * si) * s, y + (px * si + py * c) * s * 1.35) for px, py in pts]
 
 
+def forme_barre(x, y, s, rot):
+    pts = [(-1.1, -0.5), (1.1, -0.5), (1.1, 0.5), (-1.1, 0.5)]
+    c, si = math.cos(rot), math.sin(rot)
+    return [(x + (px * c - py * si) * s, y + (px * si + py * c) * s) for px, py in pts]
+
+
+def forme_insert(forme, x, y, s, rot):
+    if forme == "fleche":
+        return forme_fleche(x, y, s, rot)
+    if forme == "barre":
+        return forme_barre(x, y, s, rot)
+    return forme_cercle(x, y, s)
+
+
 def forme_cercle(x, y, r, n=28):
     return [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
@@ -713,8 +727,8 @@ def texture_plateau():
         t.polyligne(grand, 0.0025, or_, 0.9, ferme=True)
     t.polyligne([(p[0] + 0.010, p[1]) for p in ORBITE], 0.0022, or_, 0.8)
     for nom, forme, x, y, s, rot, coul in INSERTS:
-        if forme == "fleche":
-            pts = forme_fleche(x, y, s * 1.35, rot)
+        if forme in ("fleche", "barre"):
+            pts = forme_insert(forme, x, y, s * 1.35, rot)
             t.polygone(pts, (0.0, 0.0, 0.0), 0.85)
             t.polyligne(pts, 0.0018, or_, 0.95, ferme=True)
         else:
@@ -858,7 +872,14 @@ def texture_ecran():
     return sauver_image("ecran_dmd", img)
 
 
+RICHE = False
+
+
 def construire():
+    global INSERTS, RICHE
+    RICHE = True
+    import stellar_riche
+    INSERTS = stellar_riche.inserts(INSERTS)
     remise_a_zero()
     global MAT_COL
     MAT_COL = mat("collision", (1.0, 0.0, 1.0), alpha=0.25)
@@ -1145,11 +1166,14 @@ def construire_plateau(P, M):
     construire_tablier(P, M)
     construire_plastiques(P, M)
     for nom, forme, x, y, s, rot, coul in INSERTS:
-        pts = forme_fleche(x, y, s, rot) if forme == "fleche" else forme_cercle(x, y, s)
+        pts = forme_insert(forme, x, y, s, rot)
         m = mat("insert_" + nom.lower(), coul, rugo=0.08, emission=coul, force=4.0, alpha=1.0)
         prisme(nom, pts, -0.001, 0.0004, m, P, lisse=None)
     for nom, x, y, coul in LUMIERES:
         vide(nom, (x, y, 0.012), P)
+    if RICHE:
+        import stellar_riche
+        stellar_riche.enrichir(P, M)
     texte("TEXTE_TITRE_1", TITRE_1, 0.020, (0.118, 0.565, 0.0003), M["or_deco"], P, espacement=1.15)
     texte("TEXTE_TITRE_2", TITRE_2, 0.024, (0.118, 0.538, 0.0003), M["or_deco"], P, espacement=1.2)
     texte("TEXTE_LOCK_1", "LOCK", 0.0065, (0.125, 0.605, 0.0003), M["blanc_texte"], P)
