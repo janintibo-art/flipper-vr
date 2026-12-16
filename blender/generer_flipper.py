@@ -568,7 +568,7 @@ def miroir(p):
 
 GUIDE_G = [(CX - 0.193, 0.365), (CX - 0.193, 0.235), (CX - 0.104, 0.191)]
 GUIDE_D = [miroir(p) for p in GUIDE_G]
-SLING_G = [(CX - 0.150, 0.345), (CX - 0.150, 0.252), (CX - 0.107, 0.224)]
+SLING_G = [(CX - 0.150, 0.350), (CX - 0.150, 0.275), (CX - 0.098, 0.240)]
 SLING_D = [miroir(p) for p in SLING_G]
 ORBITE = [(-0.200, 0.43), (-0.200, 0.69), (-0.193, 0.745), (-0.178, 0.79)]
 BUMPERS = [(-0.120, 0.800), (-0.025, 0.830), (-0.075, 0.715)]
@@ -1114,7 +1114,7 @@ def construire_plateau(P, M):
     vide("DEPART_BILLE", ((X_LANCEUR + w2) / 2 + 0.002, 0.095 + RAYON_BILLE + 0.002, RAYON_BILLE + 0.001), P)
     construire_lanceur(P, M)
     mur("ORBITE", ORBITE, 0.007, MUR_H, M["caisse"], P)
-    boite("ORBITE_CAPOT", 0.009, 0.26, 0.003, (-0.200, 0.56, MUR_H + 0.0015), M["chrome_satin"], P, biseau=0.001)
+    boite("ORBITE_CAPOT", 0.009, ORBITE[1][1] - ORBITE[0][1], 0.003, (-0.200, (ORBITE[0][1] + ORBITE[1][1]) / 2, MUR_H + 0.0015), M["chrome_satin"], P, biseau=0.001)
     for nom, pts in (("GUIDE_G", GUIDE_G), ("GUIDE_D", GUIDE_D)):
         mur(nom, pts, 0.006, MUR_H, M["chrome_satin"], P)
         poteau(nom + "_POTEAU", pts[0], P, M)
@@ -1137,6 +1137,7 @@ def construire_plateau(P, M):
     construire_rampe(P, M, "", RAMPE_PTS, FIL_PTS, [(RAMPE_PTS[2], 0.028), (RAMPE_PTS[3], -0.028), (RAMPE_PTS[4], 0.028), (RAMPE_PTS[5], -0.028), (FIL_PTS[1], 0.028), (FIL_PTS[2], -0.028), (FIL_PTS[3], 0.028)])
     construire_rampe(P, M, "_G", RAMPE_G_PTS, FIL_G_PTS, [(RAMPE_G_PTS[3], 0.028), (RAMPE_G_PTS[4], 0.03), (RAMPE_G_PTS[5], 0.0), (FIL_G_PTS[1], -0.022), (FIL_G_PTS[2], -0.022)], mat_rampe=M["rampe_ambre"])
     pied_fil_g(P, M)
+    pied_fil_d(P, M, [(0.155, 0.41), (0.2155, 0.41), (0.2155, 0.60), (0.155, 0.50)])
     for i, (x, y, d) in enumerate(TROUS):
         construire_trou(i + 1, x, y, d, P, M)
     construire_spinner(P, M)
@@ -1288,10 +1289,23 @@ def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None
     objet_bm("RAMPE%s_LANGUETTE" % suffixe, bm_prisme(lang, 0.0, 0.0012), M["chrome_satin"], P)
 
 
-def pied_fil_g(P, M):
-    bloc = [(-0.213, 0.419), (-0.140, 0.419), (-0.140, 0.468), (-0.213, 0.429)]
+def pied_fil_g(P, M, bloc=None):
+    bloc = bloc or [(-0.213, 0.419), (-0.176, 0.419), (-0.176, 0.444), (-0.213, 0.472)]
     prisme("COL_PIED_FIL_G", bloc, -0.005, 0.021, MAT_COL, P)
     prisme("PIED_FIL_G", bloc, 0.0, 0.020, M["chrome_satin"], P, biseau=0.001)
+
+
+def pied_fil_d(P, M, bloc=None):
+    bloc = bloc or [(0.155, 0.41), (0.2155, 0.41), (0.2155, 0.552), (0.165, 0.540), (0.155, 0.50)]
+    prisme("COL_PIED_FIL_D", bloc, -0.005, 0.016, MAT_COL, P)
+    prisme("PIED_FIL_D", bloc, 0.0, 0.015, M["chrome_satin"], P, biseau=0.001)
+
+
+def coin_batte_dh(pivot, P, M):
+    x, y = pivot
+    coin = [(0.2155, y - 0.007), (0.2155, y + 0.047), (x, y + 0.014)]
+    prisme("COL_COIN_DH", coin, -0.005, 0.03, MAT_COL, P)
+    prisme("COIN_DH", coin, 0.0, 0.028, M["chrome_satin"], P, biseau=0.001)
 
 
 def construire_trou(i, x, y, d, P, M):

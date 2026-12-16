@@ -378,6 +378,7 @@ def construire():
     gf.MAT_COL = mat("collision", (1.0, 0.0, 1.0), alpha=0.25)
     gf.TITRE_1 = TITRE_1
     gf.TITRE_2 = TITRE_2
+    gf.ORBITE = [(-0.200, 0.535), (-0.200, 0.69), (-0.193, 0.745), (-0.178, 0.79)]
     M = materiaux()
     racine = vide("FLIPPER")
     gf.construire_caisse(racine, M)
@@ -419,7 +420,7 @@ def construire_plateau(P, M):
     vide("DEPART_BILLE", ((X_LANCEUR + w2) / 2 + 0.002, 0.095 + RAYON_BILLE + 0.002, RAYON_BILLE + 0.001), P)
     construire_lanceur(P, M)
     mur("ORBITE", gf.ORBITE, 0.007, MUR_H, M["caisse"], P)
-    boite("ORBITE_CAPOT", 0.009, 0.26, 0.003, (-0.200, 0.56, MUR_H + 0.0015), M["chrome_satin"], P, biseau=0.001)
+    boite("ORBITE_CAPOT", 0.009, gf.ORBITE[1][1] - gf.ORBITE[0][1], 0.003, (-0.200, (gf.ORBITE[0][1] + gf.ORBITE[1][1]) / 2, MUR_H + 0.0015), M["chrome_satin"], P, biseau=0.001)
     for nom, pts in (("GUIDE_G", gf.GUIDE_G), ("GUIDE_D", gf.GUIDE_D)):
         mur(nom, pts, 0.006, MUR_H, M["chrome_satin"], P)
         poteau(nom + "_POTEAU", pts[0], P, M)
@@ -444,7 +445,9 @@ def construire_plateau(P, M):
     construire_rampe(P, M, "", R, F, [(R[2], 0.028), (R[3], -0.028), (R[4], 0.028), (R[5], -0.028), (F[1], 0.028), (F[2], -0.028), (F[3], 0.028)])
     RG, FG = gf.RAMPE_G_PTS, gf.FIL_G_PTS
     construire_rampe(P, M, "_G", RG, FG, [(RG[3], 0.028), (RG[4], 0.03), (RG[5], 0.0), (FG[1], -0.022), (FG[2], -0.022)], mat_rampe=M["rampe_ambre"])
-    gf.pied_fil_g(P, M)
+    gf.pied_fil_g(P, M, [(-0.203, 0.419), (-0.150, 0.419), (-0.150, 0.500), (-0.203, 0.462)])
+    gf.pied_fil_d(P, M)
+    gf.coin_batte_dh(PIVOT_DH, P, M)
     for i, (x, y, d) in enumerate((TROU_COFFRE, TROU_CALE)):
         construire_trou(i + 1, x, y, d, P, M)
     construire_coffre(P, M)
@@ -735,6 +738,8 @@ def jouets_plateau(P, M):
     for nom, pts, cellule in (("PANNEAU_RAMPE", gf.RAMPE_PTS, "butin"), ("PANNEAU_RAMPE_G", gf.RAMPE_G_PTS, "abordage")):
         g, poteaux = dp.panneau(nom, pts[0], pts[1], 0.066, 0.046, 0.026, cellule, M, P)
         for k, (x, y) in enumerate(poteaux):
+            if nom == "PANNEAU_RAMPE_G" and k == 0:
+                continue
             prisme("COL_%s_%d" % (nom, k), forme_cercle(x, y, 0.0032, 10), -0.005, 0.10, gf.MAT_COL, P, lisse=None)
     dp.perroquet("PERROQUET", (-0.222, 0.342, 0.049), 0.35, M, P)
     dp.tourbillon("TOURBILLON", TOURBILLON[:2], TOURBILLON[2], M, P)

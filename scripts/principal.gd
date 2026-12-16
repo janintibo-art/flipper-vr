@@ -286,7 +286,7 @@ func _appliquer_options(options: Dictionary) -> void:
 	var haute := int(options["qualite"]) == 1 and not mode_mobile
 	if env:
 		env.ssao_enabled = haute
-		env.ssr_enabled = haute and not mode_vr
+		env.ssr_enabled = false
 		env.ssil_enabled = haute and not mode_vr
 	if spot:
 		spot.shadow_enabled = haute
@@ -320,13 +320,22 @@ func _appliquer_lumiere() -> void:
 		return
 	if jeu:
 		jeu.lumiere = lumiere
+	var teinte := clampf(0.55 + (lumiere - 0.15) / 0.3 * 0.45, 0.55, 1.0) * float(TABLES.LISTE[index_table].get("teinte", 1.0))
 	for mi in table.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (mi as MeshInstance3D).mesh
 		if mesh == null:
 			continue
 		for k in mesh.get_surface_count():
 			var m := (mi as MeshInstance3D).get_active_material(k) as BaseMaterial3D
-			if m == null or not m.emission_enabled:
+			if m == null:
+				continue
+			if String(mi.name).begins_with("ECRAN") or m.resource_name.begins_with("ECRAN"):
+				continue
+			if not m.has_meta("albedo_base"):
+				m.set_meta("albedo_base", m.albedo_color)
+			var ab: Color = m.get_meta("albedo_base")
+			m.albedo_color = Color(ab.r * teinte, ab.g * teinte, ab.b * teinte, ab.a)
+			if not m.emission_enabled:
 				continue
 			if not m.has_meta("emission_base"):
 				m.set_meta("emission_base", m.emission_energy_multiplier)
@@ -448,8 +457,6 @@ func _creer_environnement() -> void:
 		env.ssao_enabled = true
 		env.ssao_radius = 0.25
 		env.ssao_intensity = 1.6
-		env.ssr_enabled = true
-		env.ssr_max_steps = 96
 		env.ssil_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env

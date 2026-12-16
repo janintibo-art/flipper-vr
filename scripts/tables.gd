@@ -26,6 +26,7 @@ const LISTE := [
 	},
 	{
 		"id": "cyber",
+		"teinte": 0.8,
 		"nom": "NEON CIRCUIT",
 		"accroche": "Plateau large, 4 battes, chambre forte et noyau magnétique",
 		"modele": "res://assets/modeles/cyber.glb",
@@ -38,6 +39,7 @@ const LISTE := [
 	},
 	{
 		"id": "manga",
+		"teinte": 0.8,
 		"nom": "SAKURA STRIKE",
 		"accroche": "Héros, dragon, masques oni, sanctuaire et combos",
 		"modele": "res://assets/modeles/manga.glb",
@@ -50,6 +52,7 @@ const LISTE := [
 	},
 	{
 		"id": "inca",
+		"teinte": 0.8,
 		"nom": "MACHU PICCHU",
 		"accroche": "Méga rampe sur les sommets, temple du soleil et cité d'or",
 		"modele": "res://assets/modeles/inca.glb",
@@ -62,6 +65,7 @@ const LISTE := [
 	},
 	{
 		"id": "arcade",
+		"teinte": 0.8,
 		"nom": "PIXEL QUEST",
 		"accroche": "Rétro arcade : héros pixel, boss dragon et pièces à gogo",
 		"modele": "res://assets/modeles/arcade.glb",

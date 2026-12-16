@@ -124,3 +124,9 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Cibles 1-U-P = SAVE POINT (borne, récompense au hasard : high score, portail, kickback, continue, ball save, bonus, lettre, blocs, extra ball).
 - Lettres A-R-C-A-D-E (rampes WARP, orbites, spinner XP, couloirs) = TURBO (points x3 pendant 30 s). Trou POWER = portail, 3 charges = HYPER PORTAIL. Combos et SPEEDRUN (orbites enchaînées).
 - Sons et musique chiptune (`python3 outils/generer_sons_arcade.py`). Régénérer : `python3 blender/generer_arcade.py`, rendus `python3 blender/rendu_captures.py -- 48 arcade`.
+
+## v0.18 (correctifs)
+- Reflets d'écran (SSR) coupés : ils faisaient sauter l'arche du haut des plateaux.
+- Le réglage « Lumières du flipper » assombrit aussi les couleurs de la table quand on le baisse ; Neon Circuit, Sakura Strike, Machu Picchu et Pixel Quest sont 20 % plus sombres.
+- Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
+- L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
