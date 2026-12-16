@@ -105,43 +105,22 @@ def texture_plateau():
     def R(r):
         return r * k
 
-    img = Image.new("RGB", (W, H), (198, 150, 96))
+    img = Image.fromarray(maconnerie_inca(W // E, H // E)).resize((W, H), Image.BILINEAR)
     d = ImageDraw.Draw(img)
     rng = np.random.default_rng(7)
-    for j in range(int(L_PF / 0.022) + 1):
-        y = j * 0.022
-        dec = 0.0 if j % 2 == 0 else 0.017
-        x = -W_PF / 2 - dec
-        while x < W_PF / 2:
-            lw = rng.uniform(0.028, 0.046)
-            c = int(rng.uniform(-14, 14))
-            d.rectangle([*P(x + 0.0012, y + 0.022 - 0.0012), *P(x + lw - 0.0012, y + 0.0012)], fill=(200 + c, 156 + c, 104 + c))
-            x += lw
-    y_ciel = P(0, 0.80)[1]
-    ciel = Image.new("RGB", (W, int(y_ciel)))
-    dcl = ImageDraw.Draw(ciel)
-    ai.degrade(dcl, 0, 0, W, y_ciel, (70, 140, 215), (250, 200, 140))
-    ai.montagnes(dcl, W, int(y_ciel * 0.88), 21, ((120, 135, 150), (90, 110, 115)))
-    ai.machu_picchu(dcl, W, W * 0.36, y_ciel, 0.75)
-    for k2 in range(6):
-        cx, cy = rng.uniform(0, W), rng.uniform(0.05, 0.35) * y_ciel
-        for i in range(4):
-            r = R(rng.uniform(0.012, 0.022))
-            dcl.ellipse([cx + i * r * 1.2 - r, cy - r * 0.55, cx + i * r * 1.2 + r, cy + r * 0.55], fill=(255, 250, 240))
-    masque = Image.linear_gradient("L").resize((W, int(y_ciel)))
-    masque = masque.point(lambda v: 255 if v < 200 else int(255 * max(0, (255 - v) / 55)))
-    img.paste(ciel, (0, 0), masque)
-    for j in range(6):
-        y0 = 0.475 + j * 0.028
-        pts = [P(-W_PF / 2, y0 + 0.010), P(-0.10, y0 + 0.022), P(0.05, y0 + 0.018), P(W_PF / 2, y0 + 0.004),
-               P(W_PF / 2, y0 - 0.012), P(0.05, y0 + 0.002), P(-0.10, y0 + 0.006), P(-W_PF / 2, y0 - 0.006)]
-        d.polygon(pts, fill=(80 + j * 8, 135 + j * 6, 70))
-        d.line(pts[:4], fill=(120, 110, 90), width=int(R(0.003)))
+    panorama_inca(img, W, H, P, R, rng)
+    d = ImageDraw.Draw(img)
+    for x0 in (-W_PF / 2 + 0.001, X_LANCEUR - 0.0135):
+        tocapus(d, P(x0, 0.0)[0], P(0, 0.47)[1], P(0, 0.06)[1], R(0.012), rng)
     fx, fy = P(CX, 0.27)
+    rayons_inti(d, fx, fy, R(0.205), R(0.10))
+    anneau_tocapus(d, fx, fy, R(0.172), R(0.016), rng)
+    for r in (0.155, 0.189):
+        d.ellipse([fx - R(r), fy - R(r), fx + R(r), fy + R(r)], outline=ai.NUIT, width=int(R(0.003)))
     ai.soleil(d, fx, fy, R(0.085), 24, (255, 200, 60), (230, 140, 40), True)
-    for r in (0.15, 0.17):
-        d.ellipse([fx - R(r), fy - R(r * 0.9), fx + R(r), fy + R(r * 0.9)], outline=(150, 60, 30), width=int(R(0.004)))
-    for y0 in (0.090, 0.440):
+    for sx in (-1, 1):
+        ai.lama(d, *P(CX + sx * 0.212, 0.432), R(0.030), laine=(255, 205, 70), tapis=(170, 40, 40))
+    for y0 in (0.090, 0.462):
         ai.bande_andine(d, 0, P(0, y0)[1], W, R(0.014), (150, 50, 30), (255, 200, 60), (245, 232, 205), pas=R(0.022))
     cx, cy = P(*NOYAU)
     ai.chakana(d, cx, cy, R(0.062), (40, 130, 125), (230, 180, 60))
@@ -185,22 +164,227 @@ def texture_plateau():
             px, py = P(x, y)
             d.ellipse([px - r, py - r, px + r, py + r], fill=ai.NUIT)
             d.ellipse([px - r * 0.86, py - r * 0.86, px + r * 0.86, py + r * 0.86], outline=c8, width=int(R(0.0014)))
-    for k2 in range(14):
-        x, y = rng.uniform(-0.26, 0.22), rng.uniform(0.12, 0.44)
-        if abs(x - CX) < 0.16 and y < 0.42:
-            continue
-        ai.chakana(d, *P(x, y), R(0.006), (120, 70, 40))
     img = img.resize((W // E, H // E), Image.LANCZOS)
     arr = _pil_float(img)
     h2, w2 = arr.shape[:2]
     grain = (fbm(h2, w2, 6, 399, 2) - 0.5) * 0.05
-    taches = (fbm(h2, w2, 200, 401, 4) - 0.5) * 0.10
+    taches = (fbm(h2, w2, 200, 401, 4) - 0.5) * 0.06
     arr += (grain + taches)[..., None]
     yy = np.linspace(L_PF, 0, h2, dtype=np.float32)[:, None]
     xx = np.linspace(-W_PF / 2, W_PF / 2, w2, dtype=np.float32)[None, :]
     bord = np.minimum(np.minimum(xx + W_PF / 2, W_PF / 2 - xx), np.minimum(yy, L_PF - yy))
     arr *= (0.6 + 0.4 * np.clip(bord / 0.03, 0, 1))[..., None]
+    gris = arr.mean(axis=2, keepdims=True)
+    arr = gris + (arr - gris) * 1.3
+    arr = 0.5 + (arr - 0.5) * 1.12
     return sauver_image("plateau_inca", np.clip(arr, 0, 1))
+
+
+def maconnerie_inca(w, h, graine=11):
+    """Pierres polygonales incas (cellules de Voronoi) avec joints sombres, en uint8."""
+    rng = np.random.default_rng(graine)
+    pas = w / (W_PF / 0.034)
+    nx, ny = int(w / pas) + 3, int(h / pas) + 3
+    germes = (np.stack(np.meshgrid(np.arange(nx), np.arange(ny)), -1) + rng.uniform(0.1, 0.9, (ny, nx, 2))) * pas
+    teinte = rng.uniform(-1, 1, (ny, nx))
+    chaud = rng.uniform(0, 1, (ny, nx))
+    out = np.zeros((h, w, 3), np.uint8)
+    xs = np.arange(w, dtype=np.float32)
+    for y0 in range(0, h, 256):
+        ys = np.arange(y0, min(h, y0 + 256), dtype=np.float32)
+        X, Y = np.meshgrid(xs, ys)
+        cx, cy = (X / pas).astype(int), (Y / pas).astype(int)
+        f1 = np.full(X.shape, 1e9, np.float32)
+        f2 = np.full(X.shape, 1e9, np.float32)
+        id1 = np.zeros(X.shape + (2,), int)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                gx, gy = np.clip(cx + dx, 0, nx - 1), np.clip(cy + dy, 0, ny - 1)
+                g = germes[gy, gx]
+                dist = np.hypot(g[..., 0] - X, g[..., 1] - Y)
+                plus_pres = dist < f1
+                f2 = np.where(plus_pres, f1, np.minimum(f2, dist))
+                f1 = np.where(plus_pres, dist, f1)
+                id1[plus_pres] = np.stack([gy, gx], -1)[plus_pres]
+        t = teinte[id1[..., 0], id1[..., 1]][..., None]
+        c = chaud[id1[..., 0], id1[..., 1]][..., None]
+        base = np.array([150, 132, 108], np.float32) * (1 - c) + np.array([182, 140, 96], np.float32) * c
+        col = base * (1 + 0.13 * t)
+        joint = np.clip((f2 - f1) / (pas * 0.07), 0, 1)[..., None]
+        relief = np.clip((f2 - f1) / (pas * 0.35), 0, 1)[..., None]
+        col = col * (0.80 + 0.20 * relief)
+        col = col * joint + np.array([48, 36, 30], np.float32) * (1 - joint)
+        out[y0:y0 + len(ys)] = np.clip(col, 0, 255).astype(np.uint8)
+    return out
+
+
+def tocapus(d, x0, y0, y1, taille, rng):
+    """Colonne de carrés tocapu (motifs géométriques incas)."""
+    y = y0
+    while y + taille <= y1:
+        tocapu(d, x0, y, taille, int(rng.integers(0, 6)), int(rng.integers(0, 4)))
+        y += taille
+
+
+COULEURS_TOCAPU = [((170, 30, 35), (255, 196, 40)), ((28, 18, 22), (30, 170, 165)), ((255, 196, 40), (170, 30, 35)),
+                   ((30, 120, 115), (245, 232, 205))]
+
+
+def tocapu(d, x, y, t, motif, couleur):
+    fond, trait = COULEURS_TOCAPU[couleur % 4]
+    d.rectangle([x, y, x + t, y + t], fill=fond, outline=ai.NUIT, width=max(2, int(t * 0.06)))
+    m, u = t * 0.18, t / 6
+    ep = max(2, int(t * 0.08))
+    if motif == 0:
+        d.line([(x + m, y + m), (x + t - m, y + t - m)], fill=trait, width=ep * 2)
+        d.line([(x + t - m, y + m), (x + m, y + t - m)], fill=trait, width=ep * 2)
+    elif motif == 1:
+        ai.chakana(d, x + t / 2, y + t / 2, t * 0.36, trait)
+    elif motif == 2:
+        for k in range(3):
+            d.rectangle([x + m + k * t * 0.1, y + m + k * t * 0.1, x + t - m - k * t * 0.1, y + t - m - k * t * 0.1], outline=trait if k % 2 == 0 else ai.NUIT, width=ep)
+    elif motif == 3:
+        d.polygon([(x + t / 2, y + m), (x + t - m, y + t / 2), (x + t / 2, y + t - m), (x + m, y + t / 2)], fill=trait, outline=ai.NUIT)
+    elif motif == 4:
+        marches = [(x + m, y + t - m)]
+        for k in range(4):
+            marches += [(x + m + k * u, y + t - m - (k + 1) * u), (x + m + (k + 1) * u, y + t - m - (k + 1) * u)]
+        marches += [(x + t - m, y + t - m)]
+        d.polygon(marches, fill=trait, outline=ai.NUIT)
+    else:
+        for i in range(2):
+            for j in range(2):
+                d.rectangle([x + m + i * t * 0.34, y + m + j * t * 0.34, x + m + i * t * 0.34 + t * 0.26, y + m + j * t * 0.34 + t * 0.26],
+                            fill=trait if (i + j) % 2 == 0 else ai.NUIT)
+
+
+def anneau_tocapus(d, cx, cy, r, t, rng):
+    n = int(2 * math.pi * r / (t * 1.08))
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        tocapu(d, cx + math.cos(a) * r - t / 2, cy + math.sin(a) * r - t / 2, t, k % 6, (k // 2) % 4)
+
+
+def rayons_inti(d, cx, cy, r, r0):
+    n = 32
+    for k in range(n):
+        a1, a2 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        c = (196, 60, 34) if k % 2 == 0 else (232, 150, 40)
+        d.polygon([(cx + math.cos(a1) * r0, cy + math.sin(a1) * r0), (cx + math.cos(a1) * r, cy + math.sin(a1) * r),
+                   (cx + math.cos(a2) * r, cy + math.sin(a2) * r), (cx + math.cos(a2) * r0, cy + math.sin(a2) * r0)], fill=c)
+
+
+def maison_inca(d, x, base, w, h, toit=True):
+    d.rectangle([x - w / 2, base - h, x + w / 2, base], fill=(170, 160, 140), outline=ai.NUIT, width=max(2, int(w * 0.05)))
+    d.polygon([(x - w * 0.12, base), (x - w * 0.09, base - h * 0.55), (x + w * 0.09, base - h * 0.55), (x + w * 0.12, base)], fill=ai.NUIT)
+    for i in range(3):
+        yy = base - h * (0.25 + i * 0.25)
+        d.line([(x - w / 2, yy), (x + w / 2, yy)], fill=(120, 110, 95), width=max(1, int(w * 0.03)))
+    if toit:
+        d.polygon([(x - w * 0.62, base - h), (x, base - h * 2.0), (x + w * 0.62, base - h)], fill=(205, 160, 70), outline=ai.NUIT)
+        for i in range(1, 5):
+            d.line([(x - w * 0.62 + i * w * 0.25, base - h), (x, base - h * 2.0)], fill=(160, 115, 45), width=max(1, int(w * 0.03)))
+
+
+def panorama_inca(img, W, H, P, R, rng):
+    """Ciel à l'aube, Andes enneigées, Huayna Picchu et la citadelle en terrasses (moitié haute du plateau)."""
+    y_bas = P(0, 0.475)[1]
+    pano = Image.new("RGB", (W, int(y_bas)))
+    d = ImageDraw.Draw(pano)
+    yh = P(0, 0.80)[1]
+    ai.degrade(d, 0, 0, W, yh * 0.55, (22, 30, 88), (120, 70, 140))
+    ai.degrade(d, 0, yh * 0.55, W, yh, (120, 70, 140), (255, 170, 90))
+    ai.degrade(d, 0, yh, W, y_bas, (255, 170, 90), (255, 210, 140))
+    sx, sy = P(0.17, 0.80)
+    for k in range(18):
+        a1, a2 = math.pi + k * math.pi / 18, math.pi + (k + 0.5) * math.pi / 18
+        d.polygon([(sx, sy), (sx + math.cos(a1) * W, sy + math.sin(a1) * W), (sx + math.cos(a2) * W, sy + math.sin(a2) * W)], fill=(255, 190, 110))
+    ai.degrade(d, 0, 0, W, yh * 0.30, (22, 30, 88), (60, 50, 120))
+    d.ellipse([sx - R(0.07), sy - R(0.07), sx + R(0.07), sy + R(0.07)], fill=(255, 225, 120), outline=(255, 160, 60), width=int(R(0.004)))
+    for k in range(40):
+        x, y = rng.uniform(0, W), rng.uniform(0, yh * 0.22)
+        r = rng.uniform(3, 7)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 245, 220))
+    # Andes enneigées au loin
+    pts = [(0, yh)]
+    x = 0.0
+    while x < W:
+        pts.append((x, yh - R(rng.uniform(0.04, 0.13))))
+        x += R(rng.uniform(0.035, 0.07))
+    pts.append((W, yh))
+    d.polygon(pts, fill=(118, 112, 160))
+    for i in range(1, len(pts) - 1):
+        px, py = pts[i]
+        if py < yh - R(0.08):
+            d.polygon([(px, py), (px - R(0.016), py + R(0.025)), (px - R(0.004), py + R(0.02)), (px + R(0.004), py + R(0.028)), (px + R(0.014), py + R(0.022))], fill=(245, 240, 250))
+    # crête intermédiaire
+    pts2 = [(0, P(0, 0.70)[1])]
+    x = 0.0
+    while x < W:
+        pts2.append((x, P(0, rng.uniform(0.76, 0.82))[1]))
+        x += R(rng.uniform(0.05, 0.09))
+    pts2.append((W, P(0, 0.70)[1]))
+    d.polygon(pts2, fill=(70, 88, 110))
+    # brume
+    brume = Image.new("L", pano.size, 0)
+    db = ImageDraw.Draw(brume)
+    for k in range(26):
+        x, y = rng.uniform(-0.05, 1.05) * W, P(0, rng.uniform(0.74, 0.80))[1]
+        rx, ry = R(rng.uniform(0.04, 0.09)), R(rng.uniform(0.008, 0.016))
+        db.ellipse([x - rx, y - ry, x + rx, y + ry], fill=150)
+    pano.paste((250, 235, 235), (0, 0), brume)
+    # Huayna Picchu (pic pointu) et Machu Picchu (montagne de gauche)
+    for pts3, c, c2 in (([(-0.30, 0.70), (-0.27, 0.86), (-0.24, 0.93), (-0.21, 0.95), (-0.17, 0.90), (-0.11, 0.80), (-0.05, 0.70)], (48, 96, 58), (34, 72, 44)),
+                        ([(-0.06, 0.68), (0.00, 0.80), (0.04, 0.95), (0.08, 1.08), (0.10, 1.12), (0.125, 1.10), (0.15, 1.02), (0.19, 0.88), (0.25, 0.76), (0.30, 0.70)], (40, 110, 60), (26, 80, 44))):
+        poly = [P(*p) for p in pts3]
+        d.polygon(poly, fill=c, outline=ai.NUIT)
+        for k in range(1, len(pts3) - 1):
+            d.line([P(*pts3[k]), P(pts3[k][0] + 0.02, pts3[k][1] - 0.09)], fill=c2, width=int(R(0.004)))
+    for k in range(9):
+        y = 0.80 + k * 0.025
+        d.line([P(0.035 + k * 0.006, y), P(0.075 + k * 0.004, y + 0.004)], fill=(120, 160, 90), width=int(R(0.0025)))
+    # selle de la citadelle
+    selle = [P(-0.30, 0.70), P(-0.20, 0.735), P(-0.05, 0.745), P(0.10, 0.735), P(0.30, 0.71), P(0.30, 0.475), P(-0.30, 0.475)]
+    d.polygon(selle, fill=(88, 140, 70))
+    # terrasses en cascade
+    for k in range(10):
+        y = 0.70 - k * 0.022
+        haut = [P(-0.30, y + 0.006 * math.sin(k)), P(-0.15, y + 0.012), P(0.0, y + 0.014), P(0.15, y + 0.010), P(0.30, y)]
+        bas = [P(0.30, y - 0.016), P(0.15, y - 0.006), P(0.0, y - 0.004), P(-0.15, y - 0.006), P(-0.30, y - 0.016 + 0.006 * math.sin(k))]
+        vert = (70 + (k % 2) * 30, 130 + (k % 2) * 25, 60)
+        d.polygon(haut + bas, fill=vert)
+        d.line(haut, fill=(150, 140, 120), width=int(R(0.004)))
+        d.line([(p[0], p[1] + R(0.003)) for p in haut], fill=(70, 60, 50), width=int(R(0.0015)))
+    # escalier central
+    for k in range(18):
+        y = 0.49 + k * 0.012
+        d.rectangle([*P(0.050 - 0.010, y + 0.006), *P(0.050 + 0.010, y)], fill=(165, 155, 135), outline=ai.NUIT)
+    # quartiers de maisons, place, temple du soleil
+    d.polygon([P(-0.17, 0.735), P(0.03, 0.74), P(0.03, 0.705), P(-0.17, 0.70)], fill=(120, 175, 90), outline=(150, 140, 120))
+    for rang, (y, xs) in enumerate(((0.745, (-0.27, -0.245, -0.22, -0.195, 0.06, 0.085, 0.11, 0.135, 0.16)),
+                                     (0.718, (-0.285, -0.26, -0.235, 0.075, 0.10, 0.125, 0.15, 0.175)),
+                                     (0.690, (-0.27, -0.245, 0.09, 0.115, 0.14)))):
+        for x in xs:
+            maison_inca(d, *P(x, y), R(0.019), R(0.012), toit=(rang + int(x * 100)) % 3 != 0)
+    tx, ty = P(-0.075, 0.745)
+    d.rectangle([tx - R(0.035), ty - R(0.006), tx + R(0.035), ty], fill=(150, 140, 120), outline=ai.NUIT)
+    d.chord([tx - R(0.024), ty - R(0.050), tx + R(0.024), ty + R(0.002)], 180, 360, fill=(190, 180, 160), outline=ai.NUIT, width=int(R(0.0015)))
+    d.rectangle([tx - R(0.024), ty - R(0.026), tx + R(0.024), ty - R(0.006)], fill=(190, 180, 160), outline=ai.NUIT)
+    for k in range(3):
+        d.polygon([(tx - R(0.015) + k * R(0.012), ty - R(0.020)), (tx - R(0.011) + k * R(0.012), ty - R(0.020)),
+                   (tx - R(0.010) + k * R(0.012), ty - R(0.012)), (tx - R(0.016) + k * R(0.012), ty - R(0.012))], fill=ai.NUIT)
+    ix, iy = P(-0.14, 0.76)
+    d.polygon([(ix - R(0.012), iy), (ix + R(0.012), iy), (ix + R(0.006), iy - R(0.008)), (ix + R(0.003), iy - R(0.020)), (ix - R(0.004), iy - R(0.014)), (ix - R(0.006), iy - R(0.008))], fill=(200, 190, 170), outline=ai.NUIT)
+    for x, y, h in ((-0.12, 0.712, 0.012), (-0.03, 0.716, 0.010), (0.20, 0.60, 0.012), (-0.22, 0.58, 0.011)):
+        ai.lama(d, *P(x, y), R(h), laine=(245, 232, 205), tapis=(190, 40, 40))
+    for x, y, e in ((-0.20, 1.00, 0.07), (0.20, 0.97, 0.055), (-0.02, 1.08, 0.04), (0.24, 0.62, 0.05)):
+        ai.condor(d, *P(x, y), R(e))
+    masque = Image.new("L", pano.size, 255)
+    dm = ImageDraw.Draw(masque)
+    y0 = P(0, 0.50)[1]
+    for i in range(int(y_bas - y0)):
+        dm.line([(0, y0 + i), (W, y0 + i)], fill=int(255 * (1 - i / (y_bas - y0))))
+    img.paste(pano, (0, 0), masque)
 
 
 def texture_flanc():

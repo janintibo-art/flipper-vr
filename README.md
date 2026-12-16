@@ -115,3 +115,4 @@ Plateau large à 4 battes, thème inca original : pierres taillées, terrasses, 
 - DISQUE D'INTI (centre) : retient la bille, 3 charges = ECLIPSE. Combos CHASQUI, orbites enchaînées = VENT DES ANDES.
 - Régénérer : `python3 blender/generer_inca.py`, `python3 blender/generer_salle_inca.py`, `python3 outils/generer_sons_inca.py`, rendus `python3 blender/rendu_captures.py -- 48 inca`.
 - Entrées de rampe adoucies et collisions du sommet abaissées sous le pont : testé de 2,2 à 5 m/s.
+- v0.16 : dessin du plateau refait (ciel à l'aube, Andes enneigées, Huayna Picchu, citadelle et terrasses, condors, pierres incas polygonales, grand soleil Inti entouré de tocapus, colonnes de tocapus sur les côtés), couleurs plus vives.
