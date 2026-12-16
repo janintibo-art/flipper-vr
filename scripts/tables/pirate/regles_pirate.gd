@@ -416,7 +416,7 @@ func _tir_canons() -> void:
 		var tw := create_tween()
 		tw.tween_interval(0.18 * k)
 		tw.tween_callback(func() -> void:
-			m.emission_energy_multiplier = 25.0
+			m.emission_energy_multiplier = 25.0 * lumiere
 			if galion:
 				_son("canon", galion.global_position, -2.0, randf_range(0.9, 1.1))
 		)

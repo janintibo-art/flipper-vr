@@ -581,8 +581,9 @@ CIBLES_Y = [0.585, 0.635, 0.685]
 RAMPE_G_PTS = [(-0.103, 0.430, 0.0), (-0.122, 0.530, 0.030), (-0.138, 0.640, 0.056),
                (-0.147, 0.760, 0.070), (-0.155, 0.855, 0.076), (-0.190, 0.905, 0.078),
                (-0.228, 0.850, 0.072)]
-FIL_G_PTS = [(-0.228, 0.850, 0.072), (-0.229, 0.700, 0.058), (-0.228, 0.560, 0.044),
-             (-0.226, 0.470, 0.034), (-0.213, 0.415, 0.022), (-0.190, 0.382, 0.011)]
+FIL_G_PTS = [(-0.228, 0.850, 0.072), (-0.229, 0.700, 0.058), (-0.227, 0.570, 0.050),
+             (-0.205, 0.500, 0.046), (-0.190, 0.448, 0.040), (-0.187, 0.412, 0.026),
+             (-0.186, 0.388, 0.011)]
 TROUS = [(0.125, 0.665, (-0.55, -0.83)), (-0.035, 0.635, (0.35, -0.94))]
 SPINNER = (-0.2285, 0.600)
 RAMPE_PTS = [(0.045, 0.495, 0.0), (0.045, 0.60, 0.018), (0.047, 0.76, 0.050),
@@ -1135,6 +1136,7 @@ def construire_plateau(P, M):
     vide("CAPTEUR_SPINNER", (SPINNER[0], SPINNER[1], RAYON_BILLE), P)
     construire_rampe(P, M, "", RAMPE_PTS, FIL_PTS, [(RAMPE_PTS[2], 0.028), (RAMPE_PTS[3], -0.028), (RAMPE_PTS[4], 0.028), (RAMPE_PTS[5], -0.028), (FIL_PTS[1], 0.028), (FIL_PTS[2], -0.028), (FIL_PTS[3], 0.028)])
     construire_rampe(P, M, "_G", RAMPE_G_PTS, FIL_G_PTS, [(RAMPE_G_PTS[3], 0.028), (RAMPE_G_PTS[4], 0.03), (RAMPE_G_PTS[5], 0.0), (FIL_G_PTS[1], -0.022), (FIL_G_PTS[2], -0.022)], mat_rampe=M["rampe_ambre"])
+    pied_fil_g(P, M)
     for i, (x, y, d) in enumerate(TROUS):
         construire_trou(i + 1, x, y, d, P, M)
     construire_spinner(P, M)
@@ -1283,6 +1285,12 @@ def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None
     lang = [(-lw, -0.017), (lw, -0.017), (lw, 0.002), (-lw, 0.002)]
     lang = [(x0 + px * c_ - py * s_, y0 + px * s_ + py * c_) for px, py in lang]
     objet_bm("RAMPE%s_LANGUETTE" % suffixe, bm_prisme(lang, 0.0, 0.0012), M["chrome_satin"], P)
+
+
+def pied_fil_g(P, M):
+    bloc = [(-0.213, 0.419), (-0.140, 0.419), (-0.140, 0.468), (-0.213, 0.429)]
+    prisme("COL_PIED_FIL_G", bloc, -0.005, 0.021, MAT_COL, P)
+    prisme("PIED_FIL_G", bloc, 0.0, 0.020, M["chrome_satin"], P, biseau=0.001)
 
 
 def construire_trou(i, x, y, d, P, M):

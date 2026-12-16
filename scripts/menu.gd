@@ -13,10 +13,10 @@ const LOGO := preload("res://assets/interface/logo.png")
 const POLICE := preload("res://assets/polices/Inter-SemiBold.otf")
 const POLICE_TITRE := preload("res://assets/polices/InterDisplay-BlackItalic.otf")
 const FICHIER_OPTIONS := "user://options.cfg"
-const VERSION := "v0.13"
+const VERSION := "v0.14"
 
 var mode := "principal"
-var options := {"musique": 0.8, "effets": 0.9, "qualite": 1, "table": 0}
+var options := {"musique": 0.8, "effets": 0.9, "qualite": 1, "table": 0, "position_vr": 0, "hauteur_vr": 0.0, "lumiere": 0.5}
 var index_table := 0
 var carte_table: HBoxContainer
 var image_table: TextureRect
@@ -250,6 +250,26 @@ func _construire_options() -> void:
 	choix_qualite.selected = int(options["qualite"])
 	choix_qualite.item_selected.connect(func(i: int) -> void: _changer("qualite", i))
 	_ligne_option("Graphismes", choix_qualite)
+	var curseur_lumiere := HSlider.new()
+	curseur_lumiere.min_value = 0.15
+	curseur_lumiere.max_value = 1.0
+	curseur_lumiere.step = 0.05
+	curseur_lumiere.value = options["lumiere"]
+	curseur_lumiere.value_changed.connect(func(v: float) -> void: _changer("lumiere", v))
+	_ligne_option("Lumières du flipper", curseur_lumiere)
+	var choix_position := OptionButton.new()
+	choix_position.add_item("Debout")
+	choix_position.add_item("Assis")
+	choix_position.selected = int(options["position_vr"])
+	choix_position.item_selected.connect(func(i: int) -> void: _changer("position_vr", i))
+	_ligne_option("Position (casque VR)", choix_position)
+	var curseur_hauteur := HSlider.new()
+	curseur_hauteur.min_value = -0.3
+	curseur_hauteur.max_value = 0.3
+	curseur_hauteur.step = 0.02
+	curseur_hauteur.value = options["hauteur_vr"]
+	curseur_hauteur.value_changed.connect(func(v: float) -> void: _changer("hauteur_vr", v))
+	_ligne_option("Hauteur (casque VR)", curseur_hauteur)
 	var retour := Button.new()
 	retour.text = "RETOUR"
 	retour.custom_minimum_size = Vector2(420, 56)

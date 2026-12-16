@@ -98,3 +98,10 @@ Même plateau large que Neon Circuit (4 battes), habillé en manga : plateau pap
 - Orbite gauche puis droite en moins de 2,5 s = TORNADE.
 - Le dragon suit la bille des yeux (ils changent de couleur selon le mode), la lanterne se balance en haut à droite.
 - Régénérer : `python3 blender/generer_manga.py`, `python3 blender/generer_salle_manga.py`, `python3 outils/generer_sons_manga.py`, rendus `python3 blender/rendu_captures.py -- 48 manga`.
+
+## Réglages VR et lumière (v0.14)
+- Options : « Lumières du flipper » (intensité des inserts, néons, flashers et de la lampe au-dessus de la table), « Position (casque VR) » Debout / Assis (assis = vue remontée de 40 cm et recentrage) et « Hauteur (casque VR) » pour ajuster finement.
+- Les petites lampes du plateau éclairent moins loin, la pièce est plus éclairée, le halo (glow) est réduit.
+- En VR, « Haute qualité » garde l'ombre et l'occlusion mais coupe SSR et SSIL (cause des saccades), MSAA 2x, sonde de reflets figée après le chargement.
+- Lanceur : même un appui court envoie la bille en haut ; en VR, A, B ou un clic du stick droit tirent le lanceur.
+- Rampe fil gauche (Stellar Forge, L'Or du Kraken) relevée et bloc sous sa sortie : la bille ne se coince plus dessous. Si une bille reste bloquée malgré la recherche, elle est remise au lanceur.

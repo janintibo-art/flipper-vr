@@ -53,6 +53,7 @@ var delais := {}
 var manettes := {}
 var vr_batte := {"G": false, "D": false}
 var vr_lanceur := false
+var lumiere := 0.45
 var temps := 0.0
 var entrees_actives := true
 var chapeaux := []
@@ -442,7 +443,9 @@ func _maj_battes(delta: float) -> void:
 func _maj_lanceur(delta: float) -> void:
 	var tire := entrees_actives and (Input.is_action_pressed("lanceur") or vr_lanceur)
 	if tire:
-		tirage = minf(1.0, tirage + delta * 1.4)
+		if tirage == 0.0 and _bille_au_lanceur():
+			_vibrer("D", 0.3)
+		tirage = minf(1.0, tirage + delta * 1.6)
 	elif tirage > 0.0:
 		_lancer(tirage)
 		tirage = 0.0
@@ -456,7 +459,7 @@ func _lancer(force: float) -> void:
 	_son("lanceur", depart, -2.0 + force * 3.0)
 	var b := _bille_au_lanceur()
 	if b:
-		b.linear_velocity = dir_haut * lerpf(1.4, 4.6, force)
+		b.linear_velocity = dir_haut * lerpf(3.8, 4.6, force)
 		_vibrer("D", 0.8)
 		if fin_ball_save < temps and not multibille:
 			fin_ball_save = temps + DUREE_BALL_SAVE
@@ -514,7 +517,21 @@ func _recherche_bille(b: RigidBody3D, x: float, y: float) -> void:
 				bercee = true
 		if not bercee:
 			var essai := int(b.get_meta("recherches", 0)) + 1
+			var dernier: Vector3 = b.get_meta("pos_recherche", Vector3(99, 99, 99))
+			if dernier.distance_to(b.global_position) > 0.03:
+				essai = 1
+			b.set_meta("pos_recherche", b.global_position)
 			b.set_meta("recherches", essai)
+			if essai >= 2:
+				b.set_meta("recherches", 0)
+				b.set_meta("pos_recherche", Vector3(99, 99, 99))
+				b.linear_velocity = Vector3.ZERO
+				b.angular_velocity = Vector3.ZERO
+				b.global_position = depart
+				_annoncer("texte", "BILLE AU LANCEUR", Color(1.0, 0.75, 0.2))
+				print("Bille replacee au lanceur : x=%.3f y=%.3f" % [x, y])
+				b.set_meta("immobile", 0.0)
+				return
 			var vers_centre := -signf(x) if absf(x) > 0.02 else 1.0
 			if essai % 2 == 0:
 				b.linear_velocity = -dir_haut * 0.3 + dir_droite * randf_range(-0.5, 0.5) + normale * 0.2
@@ -767,9 +784,9 @@ func _ajouter_score(points: int) -> void:
 func _flash(m: StandardMaterial3D, base: float) -> void:
 	if m == null:
 		return
-	m.emission_energy_multiplier = base * 4.0
+	m.emission_energy_multiplier = base * 3.0 * lumiere
 	var tw := create_tween()
-	tw.tween_property(m, "emission_energy_multiplier", base, 0.25)
+	tw.tween_property(m, "emission_energy_multiplier", base * lumiere, 0.25)
 
 
 func _vibrer(cote: String, force: float) -> void:
@@ -833,7 +850,7 @@ func _maj_inserts() -> void:
 			e = 4.0 if clignote_vite else 0.08
 		elif etat[0]:
 			e = 4.0
-		m.emission_energy_multiplier = e
+		m.emission_energy_multiplier = e * lumiere
 
 
 func _etat_insert(nom: String) -> Array:

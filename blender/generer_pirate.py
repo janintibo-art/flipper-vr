@@ -444,6 +444,7 @@ def construire_plateau(P, M):
     construire_rampe(P, M, "", R, F, [(R[2], 0.028), (R[3], -0.028), (R[4], 0.028), (R[5], -0.028), (F[1], 0.028), (F[2], -0.028), (F[3], 0.028)])
     RG, FG = gf.RAMPE_G_PTS, gf.FIL_G_PTS
     construire_rampe(P, M, "_G", RG, FG, [(RG[3], 0.028), (RG[4], 0.03), (RG[5], 0.0), (FG[1], -0.022), (FG[2], -0.022)], mat_rampe=M["rampe_ambre"])
+    gf.pied_fil_g(P, M)
     for i, (x, y, d) in enumerate((TROU_COFFRE, TROU_CALE)):
         construire_trou(i + 1, x, y, d, P, M)
     construire_coffre(P, M)

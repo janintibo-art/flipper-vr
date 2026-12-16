@@ -620,7 +620,7 @@ func _maj_table(delta: float) -> void:
 		elif overdrive():
 			c = Color(1.0, 0.85, 0.1)
 		visiere.emission = c
-		visiere.emission_energy_multiplier = 4.0 + agitation * 6.0
+		visiere.emission_energy_multiplier = (4.0 + agitation * 6.0) * lumiere
 	if drone:
 		var h := sin(temps * 1.7) * 0.004 + agitation * sin(temps * 9.0) * 0.004
 		drone.transform = Transform3D(drone_repos.basis * Basis(Vector3.UP, sin(temps * 0.4) * 0.5) * Basis(Vector3.RIGHT, sin(temps * 1.1) * 0.08), drone_repos.origin + Vector3(0, h, 0))

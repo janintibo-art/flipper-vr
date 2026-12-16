@@ -40,6 +40,9 @@ var manettes_vr := {}
 var salle_defaut: Node3D
 var salle_table: Node3D
 var lanternes: Array[OmniLight3D] = []
+var origine_vr: XROrigin3D
+var position_vr := -1
+var lumiere := 0.45
 
 
 func _ready() -> void:
@@ -54,7 +57,9 @@ func _ready() -> void:
 	index_table = _table_demandee()
 	_charger_table(index_table)
 	mode_vr = _demarrer_vr()
-	if not mode_vr:
+	if mode_vr:
+		get_tree().create_timer(1.5).timeout.connect(_figer_sonde)
+	else:
 		_creer_camera_bureau()
 	_creer_menu()
 	sons.demarrer_musique()
@@ -114,8 +119,11 @@ func _charger_table(i: int) -> void:
 	ecran.preparer(table, jeu)
 	_creer_lumieres_plateau()
 	_regler_vitres()
+	_appliquer_lumiere()
 	if sonde:
 		sonde.update_mode = ReflectionProbe.UPDATE_ALWAYS
+		if mode_vr:
+			get_tree().create_timer(1.5).timeout.connect(_figer_sonde)
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: sonde.update_mode = ReflectionProbe.UPDATE_ONCE)
 
 
@@ -138,7 +146,7 @@ func _appliquer_salle(chemin: String) -> void:
 			break
 		var l := OmniLight3D.new()
 		l.light_color = _couleur_nom(String(m.name), Color(1.0, 0.6, 0.25))
-		l.light_energy = 1.4
+		l.light_energy = 2.2
 		l.omni_range = 4.5
 		l.shadow_enabled = false
 		salle_table.add_child(l)
@@ -278,18 +286,58 @@ func _appliquer_options(options: Dictionary) -> void:
 	var haute := int(options["qualite"]) == 1 and not mode_mobile
 	if env:
 		env.ssao_enabled = haute
-		env.ssr_enabled = haute
-		env.ssil_enabled = haute
+		env.ssr_enabled = haute and not mode_vr
+		env.ssil_enabled = haute and not mode_vr
 	if spot:
 		spot.shadow_enabled = haute
-	get_viewport().msaa_3d = Viewport.MSAA_4X if haute else Viewport.MSAA_2X
+	if mode_vr:
+		get_viewport().msaa_3d = Viewport.MSAA_2X
+	else:
+		get_viewport().msaa_3d = Viewport.MSAA_4X if haute else Viewport.MSAA_2X
+	lumiere = float(options.get("lumiere", 0.45))
+	_appliquer_lumiere()
+	if origine_vr:
+		var assis := int(options.get("position_vr", 0)) == 1
+		origine_vr.position.y = (0.40 if assis else 0.0) - float(options.get("hauteur_vr", 0.0))
+		if position_vr != int(assis):
+			if position_vr != -1:
+				XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
+			position_vr = int(assis)
+
+
+func _figer_sonde() -> void:
+	if sonde and mode_vr:
+		sonde.update_mode = ReflectionProbe.UPDATE_ONCE
+
+
+func _appliquer_lumiere() -> void:
+	if spot:
+		spot.light_energy = 5.0 * lumiere
+	for l in lumieres_table:
+		if is_instance_valid(l):
+			(l as Light3D).light_energy = float(l.get_meta("energie", 0.3)) * lumiere
+	if table == null or not is_instance_valid(table):
+		return
+	if jeu:
+		jeu.lumiere = lumiere
+	for mi in table.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for k in mesh.get_surface_count():
+			var m := (mi as MeshInstance3D).get_active_material(k) as BaseMaterial3D
+			if m == null or not m.emission_enabled:
+				continue
+			if not m.has_meta("emission_base"):
+				m.set_meta("emission_base", m.emission_energy_multiplier)
+			m.emission_energy_multiplier = float(m.get_meta("emission_base")) * lumiere
 
 
 func _process(delta: float) -> void:
 	temps += delta
 	for k in lanternes.size():
 		var f := 0.88 + 0.07 * sin(temps * 7.3 + k * 1.7) + 0.05 * sin(temps * 13.1 + k * 0.9)
-		lanternes[k].light_energy = 1.4 * f
+		lanternes[k].light_energy = 2.2 * f
 	if camera_bureau and menu_ouvert and menu.mode == "principal":
 		var a := temps * 0.12
 		var pos := CENTRE_ORBITE + Vector3(sin(a) * 2.3, 0.55 + sin(temps * 0.21) * 0.15, cos(a) * 2.3)
@@ -389,13 +437,13 @@ func _creer_environnement() -> void:
 	env.background_color = Color(0.008, 0.008, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.45, 0.38, 0.40)
-	env.ambient_light_energy = 0.22
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 0.95
+	env.glow_intensity = 0.2
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.3
 	if not mode_mobile:
 		env.ssao_enabled = true
 		env.ssao_radius = 0.25
@@ -469,19 +517,20 @@ func _creer_salle() -> void:
 	spot.spot_angle = 48.0
 	spot.light_energy = 6.0
 	spot.light_color = Color(1.0, 0.8, 0.6)
+	spot.light_specular = 0.0
 	spot.shadow_enabled = not mode_mobile
 	add_child(spot)
 	var contre := OmniLight3D.new()
 	contre.position = Vector3(1.4, 2.1, -1.3)
 	contre.light_color = Color(0.45, 0.6, 1.0)
-	contre.light_energy = 1.2
+	contre.light_energy = 1.8
 	contre.omni_range = 4.0
 	salle_defaut.add_child(contre)
 	var appoint := OmniLight3D.new()
 	appoint.position = Vector3(-2.2, 1.6, 1.6)
 	appoint.light_color = Color(1.0, 0.85, 0.7)
-	appoint.light_energy = 0.5
-	appoint.omni_range = 5.0
+	appoint.light_energy = 1.6
+	appoint.omni_range = 6.0
 	salle_defaut.add_child(appoint)
 	if not mode_mobile:
 		sonde = ReflectionProbe.new()
@@ -519,8 +568,9 @@ func _creer_lumieres_plateau() -> void:
 			break
 		var l := OmniLight3D.new()
 		l.light_color = _couleur_nom(String(m.name), couleurs.get(String(m.name), Color(1.0, 0.82, 0.6)))
-		l.light_energy = 0.35
-		l.omni_range = 0.22
+		l.set_meta("energie", 0.35)
+		l.light_energy = 0.35 * lumiere
+		l.omni_range = 0.15
 		l.omni_attenuation = 1.6
 		l.light_specular = 0.2
 		add_child(l)
@@ -536,8 +586,9 @@ func _creer_lumieres_plateau() -> void:
 		if f is MeshInstance3D:
 			mf = (f as MeshInstance3D).get_active_material(0) as StandardMaterial3D
 		l.light_color = mf.emission if mf else Color(1.0, 0.4, 0.2)
-		l.light_energy = 0.4
-		l.omni_range = 0.3
+		l.set_meta("energie", 0.4)
+		l.light_energy = 0.4 * lumiere
+		l.omni_range = 0.18
 		l.light_specular = 0.2
 		add_child(l)
 		lumieres_table.append(l)
@@ -571,6 +622,7 @@ func _demarrer_vr() -> bool:
 	origine.process_mode = Node.PROCESS_MODE_ALWAYS
 	origine.position = Vector3(0.0, 0.0, 1.05)
 	add_child(origine)
+	origine_vr = origine
 	var cam := XRCamera3D.new()
 	cam.near = 0.02
 	origine.add_child(cam)
@@ -611,13 +663,10 @@ func _sur_bouton_vr(nom: String, cote: String, appuye: bool) -> void:
 	match nom:
 		"trigger_click", "grip_click":
 			jeu.vr_batte[cote] = appuye
-		"ax_button":
+		"ax_button", "by_button", "primary_click", "thumbstick_click":
 			if cote == "D":
 				jeu.vr_lanceur = appuye
 			elif appuye:
-				jeu.demarrer_partie()
-		"by_button":
-			if appuye:
 				jeu.demarrer_partie()
 
 

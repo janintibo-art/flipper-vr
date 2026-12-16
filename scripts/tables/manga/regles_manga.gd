@@ -657,7 +657,7 @@ func _maj_table(delta: float) -> void:
 		elif overdrive():
 			c = Color(1.0, 0.3, 0.6)
 		visiere.emission = c
-		visiere.emission_energy_multiplier = 4.0 + agitation * 6.0
+		visiere.emission_energy_multiplier = (4.0 + agitation * 6.0) * lumiere
 	if lanterne:
 		var balancier := sin(temps * 1.3) * 0.12 + agitation * sin(temps * 7.0) * 0.25
 		lanterne.transform = Transform3D(lanterne_repos.basis * Basis(Vector3.UP, temps * 0.3) * Basis(Vector3.RIGHT, balancier), lanterne_repos.origin)
