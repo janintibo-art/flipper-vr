@@ -116,3 +116,11 @@ Plateau large à 4 battes, thème inca original : pierres taillées, terrasses, 
 - Régénérer : `python3 blender/generer_inca.py`, `python3 blender/generer_salle_inca.py`, `python3 outils/generer_sons_inca.py`, rendus `python3 blender/rendu_captures.py -- 48 inca`.
 - Entrées de rampe adoucies et collisions du sommet abaissées sous le pont : testé de 2,2 à 5 m/s.
 - v0.16 : dessin du plateau refait (ciel à l'aube, Andes enneigées, Huayna Picchu, citadelle et terrasses, condors, pierres incas polygonales, grand soleil Inti entouré de tocapus, colonnes de tocapus sur les côtés), couleurs plus vives.
+
+## Pixel Quest (table 6, v0.17)
+Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier en pixels, boss dragon, blocs à pièces, coucher de soleil synthwave et grille néon. Décor en voxels (sprites extrudés), bornes d'arcade sur la tête du flipper et dans la salle (`blender/generer_salle_arcade.py` -> `assets/modeles/salle_arcade.glb`).
+- PIECES : chaque bumper donne une pièce ; 100 pièces = EXTRA BALL (une fois par partie), ensuite 50 000.
+- 4 BLOCS tombants : les casser ouvre le DONJON ; 3 billes enfermées = BOSS FINAL (multibille 4 billes, jackpots sur les rampes).
+- Cibles 1-U-P = SAVE POINT (borne, récompense au hasard : high score, portail, kickback, continue, ball save, bonus, lettre, blocs, extra ball).
+- Lettres A-R-C-A-D-E (rampes WARP, orbites, spinner XP, couloirs) = TURBO (points x3 pendant 30 s). Trou POWER = portail, 3 charges = HYPER PORTAIL. Combos et SPEEDRUN (orbites enchaînées).
+- Sons et musique chiptune (`python3 outils/generer_sons_arcade.py`). Régénérer : `python3 blender/generer_arcade.py`, rendus `python3 blender/rendu_captures.py -- 48 arcade`.
