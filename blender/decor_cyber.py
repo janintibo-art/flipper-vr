@@ -152,7 +152,7 @@ def tube_lock(nom, pts, r, M, parent):
         objet_bm("%s_BAGUE_%d" % (nom, k), bm, M["neon_magenta"], parent)
 
 
-def noyau(nom, centre, r, M, parent):
+def noyau(nom, centre, r, M, parent, decalage=0.0):
     u0, v0, u1, v1 = atlas_cyber.uv_cellule("noyau")
     x, y = centre
     bm = bmesh.new()
@@ -168,7 +168,7 @@ def noyau(nom, centre, r, M, parent):
     objet_bm(nom + "_DISQUE", bm, M["art_lumineux"], g)
     tore(nom + "_BAGUE", r + 0.0012, 0.0012, (x, y, 0.0008), M["chrome_noir"], parent, seg=48, seg2=6)
     for k in range(3):
-        a = math.pi / 2 + k * 2 * math.pi / 3
+        a = math.pi / 2 + decalage + k * 2 * math.pi / 3
         px, py = x + math.cos(a) * (r + 0.012), y + math.sin(a) * (r + 0.012)
         cylindre("%s_PYLONE_%d" % (nom, k), 0.0032, 0.016, (px, py, 0), M["chrome_noir"], parent, segments=10)
         sphere("%s_PYLONE_LED_%d" % (nom, k), 0.0028, (px, py, 0.017), M["neon_magenta"], parent, seg=10, anneaux=6)

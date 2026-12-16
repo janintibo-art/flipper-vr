@@ -105,3 +105,13 @@ Même plateau large que Neon Circuit (4 battes), habillé en manga : plateau pap
 - En VR, « Haute qualité » garde l'ombre et l'occlusion mais coupe SSR et SSIL (cause des saccades), MSAA 2x, sonde de reflets figée après le chargement.
 - Lanceur : même un appui court envoie la bille en haut ; en VR, A, B ou un clic du stick droit tirent le lanceur.
 - Rampe fil gauche (Stellar Forge, L'Or du Kraken) relevée et bloc sous sa sortie : la bille ne se coince plus dessous. Si une bille reste bloquée malgré la recherche, elle est remise au lanceur.
+
+## Machu Picchu (table 5, v0.15)
+Plateau large à 4 battes, thème inca original : pierres taillées, terrasses, condor, lamas, soleil d'or. Salle en pierre avec fenêtre sur les sommets (`blender/generer_salle_inca.py` -> `assets/modeles/salle_inca.glb`).
+- MEGA RAMPE (« Chemin de l'Inca ») : elle grimpe à gauche, traverse tout le haut du plateau en pont au-dessus des couloirs et redescend en fil jusqu'au couloir droit. Chaque tour vaut 50 000 + 25 000 par tour déjà fait dans la balle ; tous les 3 tours, PELERINAGE (+250 000).
+- Rampe du TEMPLE (droite) : la bille entre dans le temple et ressort par l'OFFRANDE (trou du temple du soleil), qui donne une récompense au hasard (or du soleil, disque d'Inti, kickback, 2e vie, ball save, bonus, lettre, idoles, extra ball).
+- 4 IDOLES d'or tombantes : les abattre ouvre la chambre ; 3 billes enfermées = CITE D'OR (multibille, jackpots sur les rampes).
+- Cibles O-R-O, lettres C-O-N-D-O-R (rampes, orbites, spinner, couloirs S-O-L) = VOL DU CONDOR (points x3 pendant 30 s), le condor bat des ailes.
+- DISQUE D'INTI (centre) : retient la bille, 3 charges = ECLIPSE. Combos CHASQUI, orbites enchaînées = VENT DES ANDES.
+- Régénérer : `python3 blender/generer_inca.py`, `python3 blender/generer_salle_inca.py`, `python3 outils/generer_sons_inca.py`, rendus `python3 blender/rendu_captures.py -- 48 inca`.
+- Entrées de rampe adoucies et collisions du sommet abaissées sous le pont : testé de 2,2 à 5 m/s.

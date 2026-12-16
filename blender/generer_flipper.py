@@ -1259,7 +1259,7 @@ def construire_lanceur(P, M):
     boite("LANCEUR_GUIDE", 0.02, 0.012, 0.03, (x, -0.004, 0.015), M["chrome_satin"], P, biseau=0.002)
 
 
-def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None):
+def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None, entree=(0.012, -0.003), avant=()):
     lw = 0.023
     profil_u = profil_courbe("PROFIL_RAMPE", [([(-lw - 0.002, 0.024), (-lw, 0.024), (-lw, 0.0015), (lw, 0.0015), (lw, 0.024), (lw + 0.002, 0.024), (lw + 0.002, -0.0005), (-lw - 0.002, -0.0005)], True)])
     r = courbe("RAMPE" + suffixe, pts_plast, P, mat_rampe or M["rampe"], profil=profil_u)
@@ -1273,7 +1273,8 @@ def construire_rampe(P, M, suffixe, pts_plast, pts_fil, supports, mat_rampe=None
     x0, y0 = pts_plast[0][0], pts_plast[0][1]
     dx, dy = pts_plast[1][0] - x0, pts_plast[1][1] - y0
     n = math.hypot(dx, dy)
-    pts_col[0] = (x0 - dx / n * 0.012, y0 - dy / n * 0.012, -0.003)
+    pts_col[0] = (x0 - dx / n * entree[0], y0 - dy / n * entree[0], entree[1])
+    pts_col[:0] = [(x0 - dx / n * d, y0 - dy / n * d, z) for d, z in avant]
     c = courbe("COL_RAMPE" + suffixe, pts_col, P, MAT_COL, profil=profil_col)
     convertir(c)
     for o in (profil_u, profil_fil, profil_col):
