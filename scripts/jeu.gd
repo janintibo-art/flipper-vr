@@ -175,6 +175,7 @@ func _creer_collisions() -> void:
 	var mat_mur := _materiau_physique(0.35, 0.15)
 	var mat_sol := _materiau_physique(0.05, 0.2)
 	var mat_vitre := _materiau_physique(0.0, 0.1)
+	var mat_bord := _materiau_physique(0.35, 0.02)
 	for n in table.find_children("COL_*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.visible = false
@@ -194,7 +195,7 @@ func _creer_collisions() -> void:
 		corps.add_child(forme)
 		add_child(corps)
 		corps.global_transform = mi.global_transform
-		corps.physics_material_override = mat_sol if nom == "COL_PLATEAU" else (mat_vitre if nom == "COL_VITRE" else mat_mur)
+		corps.physics_material_override = mat_sol if nom == "COL_PLATEAU" else (mat_vitre if nom == "COL_VITRE" else (mat_bord if nom == "COL_BORDS" else mat_mur))
 		corps.set_meta("type", type)
 		corps.set_meta("nom", nom)
 

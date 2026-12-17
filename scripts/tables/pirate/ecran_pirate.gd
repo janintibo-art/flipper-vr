@@ -10,7 +10,7 @@ const KRAKEN := Color(0.35, 1.0, 0.55)
 
 
 func _durees_table() -> Dictionary:
-	return {"abordage": 3.6, "tresor": 2.8, "kraken": 3.6, "lettre": 1.6, "cale": 1.8, "carte": 1.8, "tourbillon": 1.6, "poteau": 1.8, "sauvetage": 1.8}
+	return {"abordage": 3.6, "tresor": 2.8, "kraken": 3.6, "lettre": 1.6, "cale": 1.8, "carte": 1.8, "tourbillon": 1.6, "poteau": 1.8, "sauvetage": 1.8, "canon": 1.8}
 
 
 func _vagues(y0: float, amplitude: float, vitesse: float, intensite: float) -> void:
@@ -163,6 +163,8 @@ func _anim_table(t: float, type: String, texte: String, c: Color, valeur: int) -
 			_anim_carte(t, texte, c, valeur)
 		"tourbillon":
 			_anim_tourbillon(t, texte, c, valeur)
+		"canon":
+			_anim_canon(t, texte, c, valeur)
 		"poteau", "sauvetage":
 			_anim_poteau(t, texte, c, type == "sauvetage")
 		_:
@@ -281,3 +283,18 @@ func _anim_poteau(t: float, texte: String, c: Color, sauve: bool) -> void:
 		_texte("POTEAU DE", 36, 3, cc)
 		_texte("SECOURS", 36, 12, cc)
 		_texte("30 SECONDES", 36, 23, OR_CLAIR)
+
+
+func _anim_canon(t: float, texte: String, c: Color, valeur: int) -> void:
+	_vagues(29.0, 1.0, 2.5, 0.4)
+	var feu := maxf(0.0, 1.0 - fmod(t, 0.9) * 3.0) if valeur > 0 else 0.0
+	_galion(20.0, 26.0, 0.7, feu)
+	var cc := c if int(t * 8.0) % 2 == 0 else OR_CLAIR
+	if valeur > 0:
+		var u := clampf(t / 0.8, 0.0, 1.0)
+		_bille(lerpf(30.0, 120.0, u), 24.0 - sin(u * PI) * 20.0)
+		_texte(texte, 46, 4, cc)
+		_texte(_format(valeur), 46, 20, OR_CLAIR)
+	else:
+		_texte(texte, 46, 4, cc)
+		_texte("BATTE = FEU !", 46, 20, OR_CLAIR if int(t * 4.0) % 2 == 0 else OR)

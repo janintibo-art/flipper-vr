@@ -14,6 +14,7 @@ import generer_flipper as gf
 import police_dmd
 import decor_pirate as dp
 import atlas_pirate
+import pirate_riche
 from generer_flipper import (mat, vide, boite, prisme, mur, cylindre, tore, sphere, texte, plan_uv, objet_bm,
                              bm_prisme, bm_boite, bm_cylindre, courbe, convertir, fbm, sauver_image, Toile,
                              forme_fleche, forme_cercle, arche_points, construire_sling, construire_cible,
@@ -206,7 +207,13 @@ def texture_plateau():
         t.polygone(grand, (0.08, 0.03, 0.02), 0.85)
         t.polyligne(grand, 0.0025, OR, 0.9, ferme=True)
     t.polyligne([(p[0] + 0.010, p[1]) for p in gf.ORBITE], 0.0022, OR, 0.8)
+    pirate_riche.peindre(t)
     for nom, forme, x, y, s, rot, coul in INSERTS:
+        if forme in ("pas", "croix"):
+            pts = pirate_riche.forme(forme, x, y, s * 1.3, rot)
+            t.polygone(pts, (0.02, 0.01, 0.0), 0.85)
+            t.lueur(x, y, s * 3.5, tuple(c * 0.5 for c in coul), 0.3)
+            continue
         if forme == "fleche":
             pts = forme_fleche(x, y, s * 1.35, rot)
             t.polygone(pts, (0.02, 0.01, 0.0), 0.85)
@@ -373,6 +380,8 @@ def materiaux():
 
 
 def construire():
+    global INSERTS
+    INSERTS = pirate_riche.inserts(INSERTS)
     gf.remise_a_zero()
     gf.MATS.clear()
     gf.MAT_COL = mat("collision", (1.0, 0.0, 1.0), alpha=0.25)
@@ -428,7 +437,7 @@ def construire_plateau(P, M):
     construire_sling("SLING_G", gf.SLING_G, M["plast_rouge"], P, M)
     construire_sling("SLING_D", gf.SLING_D, M["plast_mer"], P, M)
     for i, x in enumerate(gf.COULOIRS_X):
-        mur("COULOIR_%d" % (i + 1), [(x, 0.925), (x, 0.975)], 0.006, 0.030, M["chrome_satin"], P)
+        mur("COULOIR_%d" % (i + 1), [(x, 0.925), (x, 0.962 if i == 0 else 0.975)], 0.006, 0.030, M["chrome_satin"], P)
         poteau("COULOIR_%d_POTEAU" % (i + 1), (x, 0.925), P, M, h=0.032)
     for i, (x, y) in enumerate(gf.BUMPERS):
         construire_tonneau(i + 1, x, y, M["bumper_rouge"] if i != 1 else M["bumper_bleu"], P, M)
@@ -460,8 +469,9 @@ def construire_plateau(P, M):
     construire_galion(P, M)
     construire_lanternes(P, M)
     jouets_plateau(P, M)
+    pirate_riche.enrichir(P, M)
     for nom, forme, x, y, s, rot, coul in INSERTS:
-        pts = forme_fleche(x, y, s, rot) if forme == "fleche" else forme_cercle(x, y, s)
+        pts = pirate_riche.forme(forme, x, y, s, rot)
         m = mat("insert_" + nom.lower(), coul, rugo=0.08, emission=coul, force=4.0, alpha=1.0)
         prisme(nom, pts, -0.001, 0.0004, m, P, lisse=None)
     for nom, x, y, coul in LUMIERES:

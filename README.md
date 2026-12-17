@@ -131,6 +131,10 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## v0.20 : L'Or du Kraken enrichie (`blender/pirate_riche.py`, `scripts/tables/pirate/`)
+- CANON DU GALION : hors lock, une bille qui tombe dans la cale est chargée dans le canon à l'avant du galion. Le canon pivote d'une cible à l'autre (X haut gauche, tourbillon, X du trésor) ; une batte fait feu (tir automatique après 6 s). La bille part en cloche au-dessus du plateau et retombe sur la cible visée.
+- PISTE DU TRÉSOR : 6 pas lumineux entre les deux bras de la rampe mènent au X. Chaque boulet avance d'un pas (deux pas sur le X du trésor), l'orbite aussi. Au bout : TRÉSOR ENTERRÉ (300 000, puis 100 000 de plus à chaque fois) et le coffre s'ouvre.
+
 ## v0.19 : Stellar Forge enrichie (`blender/stellar_riche.py`, `scripts/tables/stellar/`)
 - TUBE DE FORGE : une bille qui entre dans un trou LOCK remonte dans un tube de verre cerclé de cuivre jusqu'au RÉSERVOIR (coin haut gauche). Les billes bloquées restent visibles dans le réservoir et redescendent au multibille ; hors lock, la bille fait le voyage et ressort en haut du plateau.
 - Deux fours à marteau derrière les trous (le marteau frappe à chaque capture), mobile de planètes au-dessus des bumpers.
