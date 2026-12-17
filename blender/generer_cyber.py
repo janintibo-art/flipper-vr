@@ -16,6 +16,7 @@ import police_dmd
 import decor_pirate as dp
 import decor_cyber as dc
 import atlas_cyber
+import cyber_riche
 from generer_flipper import (mat, vide, boite, prisme, mur, cylindre, tore, sphere, texte, plan_uv, objet_bm,
                              bm_prisme, bm_boite, courbe, convertir, fbm, sauver_image, Toile,
                              forme_fleche, forme_cercle, arche_points, construire_sling, construire_lanceur,
@@ -26,6 +27,7 @@ TITRE_1 = "NEON"
 TITRE_2 = "CIRCUIT"
 ID = "cyber"
 SALLE = "generer_salle_neon"
+RICHE = False
 
 W_PF = 0.600
 L_PF = 1.150
@@ -251,6 +253,8 @@ def texture_plateau():
         grand = [(cxs + (p[0] - cxs) * 1.45, cys + (p[1] - cys) * 1.45) for p in s]
         t.polygone(grand, (0.02, 0.0, 0.04), 0.85)
         t.polyligne(grand, 0.002, c, 0.9, ferme=True)
+    if RICHE:
+        cyber_riche.peindre(t)
     for nom, forme, x, y, s, rot, coul in INSERTS:
         if forme == "fleche":
             pts = forme_fleche(x, y, s * 1.35, rot)
@@ -454,6 +458,9 @@ def materiaux():
 
 
 def construire():
+    global INSERTS, RICHE
+    RICHE = True
+    INSERTS = cyber_riche.inserts(INSERTS)
     dimensionner()
     gf.remise_a_zero()
     gf.MATS.clear()
@@ -569,6 +576,8 @@ def construire_plateau(P, M):
     for nom, x, y, coul in LUMIERES:
         vide(nom, (x, y, 0.012), P)
     textes(P, M)
+    if RICHE:
+        cyber_riche.enrichir(P, M)
 
 
 def construire_rampe_chambre(P, M):
@@ -604,6 +613,11 @@ def construire_rampe_chambre(P, M):
 
 
 def anti_pieges(P, M):
+    px, py = PIVOT_GH
+    xm = ORBITE_G[-1][0] + 0.0035
+    coin = [(xm, py - 0.005), (xm, py + 0.060), (px + 0.004, py + 0.0105), (px - 0.004, py + 0.004)]
+    prisme("COL_COIN_BATTE_GH", coin, -0.005, MUR_H + 0.001, gf.MAT_COL, P, lisse=None)
+    prisme("COIN_BATTE_GH", coin, 0.0, MUR_H, M.get("chrome_noir", M["caisse"]), P, biseau=0.0008)
     for k, p in enumerate((ORBITE_G[0], ORBITE_D[0], GUIDE_G[0], GUIDE_D[0])):
         prisme("COL_POINTE_%d" % k, forme_cercle(p[0], p[1], 0.0045, 12), -0.005, MUR_H + 0.001, gf.MAT_COL, P, lisse=None)
         if k < 2:

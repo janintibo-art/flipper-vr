@@ -23,7 +23,7 @@ func preparer(table: Node3D, j) -> void:
 
 func _durees_table() -> Dictionary:
 	return {"surcharge": 3.8, "overdrive": 3.6, "lettre": 1.6, "parefeu": 2.0, "verrou": 2.2, "hack": 2.8, "ice": 1.8,
-		"noyau": 1.8, "fusion": 2.6, "boucle": 1.8, "reinjection": 1.6, "rampe_cyber": 1.5}
+		"noyau": 1.8, "fusion": 2.6, "boucle": 1.8, "reinjection": 1.6, "rampe_cyber": 1.5, "sentinelle": 1.8, "intrusion": 2.6}
 
 
 func _pluie(intensite: float, vitesse: float = 1.0) -> void:
@@ -167,6 +167,10 @@ func _anim_table(t: float, type: String, texte: String, c: Color, valeur: int) -
 			_anim_reinjection(t, texte, c)
 		"rampe_cyber":
 			_anim_rampe_cyber(t, c, valeur)
+		"sentinelle":
+			_anim_sentinelle(t, texte, c, valeur)
+		"intrusion":
+			_anim_intrusion(t, texte, c, valeur)
 		_:
 			return false
 	return true
@@ -334,3 +338,42 @@ func _anim_rampe_cyber(t: float, c: Color, valeur: int) -> void:
 	_centre("RAMPE", 3, c, 2)
 	if valeur > 0:
 		_centre("%d / 8 EXTRA BALL" % valeur, 23, CYAN)
+
+
+func _robot(cx: float, cy: float, c: Color, casse: bool) -> void:
+	image.fill_rect(Rect2i(int(cx) - 9, int(cy) - 6, 18, 10), Color(0.35, 0.37, 0.42))
+	image.fill_rect(Rect2i(int(cx) - 7, int(cy) - 3, 14, 3), c)
+	image.fill_rect(Rect2i(int(cx) - 11, int(cy) + 4, 22, 3), Color(0.15, 0.15, 0.18))
+	if casse:
+		_ligne(cx - 8, cy - 6, cx + 2, cy + 3, Color.BLACK)
+		for k in 6:
+			_px(int(cx + randf_range(-10, 10)), int(cy - 8 - randf() * 6), JAUNE)
+	else:
+		_px(int(cx), int(cy) - 8, MAGENTA)
+		_px(int(cx), int(cy) - 7, MAGENTA)
+
+
+func _anim_sentinelle(t: float, texte: String, c: Color, valeur: int) -> void:
+	var casse := valeur == 0
+	var x := 22.0 + (sin(t * 5.0) * 10.0 if not casse else 0.0)
+	_robot(x, 18.0 + (minf(t, 0.6) * 12.0 if casse else 0.0), Color(1.0, 0.1, 0.15) if not casse else Color(0.2, 0.2, 0.2), casse)
+	var cc := c if int(t * 8.0) % 2 == 0 else Color.WHITE
+	_texte(texte, 46, 4, cc)
+	if casse:
+		_texte("PARE-FEU OUVERT", 46, 20, JAUNE)
+	else:
+		for k in 3:
+			var r := Rect2i(46 + k * 12, 20, 9, 7)
+			image.fill_rect(r, c if k < valeur else c.darkened(0.8))
+
+
+func _anim_intrusion(t: float, texte: String, c: Color, valeur: int) -> void:
+	for col in colonnes:
+		var y := fmod(col.y + t * col.z * 3.0, float(H))
+		_px(int(col.x), int(y), VERT * 0.8)
+		_px(int(col.x), int(y) - 1, VERT * 0.4)
+	if t > 0.5:
+		var cc := c if int(t * 10.0) % 2 == 0 else Color.WHITE
+		_centre(texte, 3, cc, 2)
+	if t > 1.2:
+		_centre(_format(valeur), 22, JAUNE)

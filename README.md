@@ -131,6 +131,11 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## v0.21 : Neon Circuit enrichie (`blender/cyber_riche.py`, `scripts/tables/cyber/`)
+- SENTINELLE : un robot de sécurité patrouille sur un rail en haut à droite (cible mobile, de plus en plus rapide). 3 coups = SENTINELLE HS : elle s'enfonce dans le plateau et le PARE-FEU (lasers rouges devant le terminal) tombe pendant 25 s.
+- INTRUSION : pendant la brèche, le terminal donne 200 000 (plus à chaque niveau) et un hack garanti.
+- Correctif pour Neon Circuit, Sakura Strike, Machu Picchu et Pixel Quest : la bille ne peut plus rester posée sur l'axe de la petite batte haut gauche, contre le mur de l'orbite.
+
 ## v0.20 : L'Or du Kraken enrichie (`blender/pirate_riche.py`, `scripts/tables/pirate/`)
 - CANON DU GALION : hors lock, une bille qui tombe dans la cale est chargée dans le canon à l'avant du galion. Le canon pivote d'une cible à l'autre (X haut gauche, tourbillon, X du trésor) ; une batte fait feu (tir automatique après 6 s). La bille part en cloche au-dessus du plateau et retombe sur la cible visée.
 - PISTE DU TRÉSOR : 6 pas lumineux entre les deux bras de la rampe mènent au X. Chaque boulet avance d'un pas (deux pas sur le X du trésor), l'orbite aussi. Au bout : TRÉSOR ENTERRÉ (300 000, puis 100 000 de plus à chaque fois) et le coffre s'ouvre.

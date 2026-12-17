@@ -9,6 +9,10 @@ const JACKPOT_CYBER := 250000
 const RAYON_NOYAU := 0.024
 const TENUE_NOYAU := 2.0
 const FENETRE_BOUCLE := 2.5
+const COUPS_SENTINELLE := 3
+const DUREE_BRECHE := 25.0
+const DEMI_PATROUILLE := 0.055
+const INTRUSION := 200000
 const HACKS := [
 	["CREDITS", 75000],
 	["NOYAU ACTIVE", 25000],
@@ -59,6 +63,20 @@ var kicker: Node3D
 var kicker_repos := Transform3D.IDENTITY
 var fin_kicker := 0.0
 var agitation := 0.0
+var sentinelle: Node3D
+var sentinelle_repos := Transform3D.IDENTITY
+var sentinelle_corps: AnimatableBody3D
+var sentinelle_forme: CollisionShape3D
+var gyro: Node3D
+var gyro_repos := Transform3D.IDENTITY
+var parefeu_lasers: Array[Node3D] = []
+var phase_patrouille := 0.0
+var chute_sentinelle := 0.0
+var coups_sentinelle := 0
+var niveau_sentinelle := 0
+var fin_breche := 0.0
+var dernier_coup := -10.0
+var fin_alarme := 0.0
 
 
 func _preparer_table() -> void:
@@ -95,6 +113,7 @@ func _preparer_table() -> void:
 	kicker = _noeud("KICKBACK")
 	if kicker:
 		kicker_repos = kicker.transform
+	_preparer_sentinelle()
 
 
 func _reinitialiser_table() -> void:
@@ -116,6 +135,9 @@ func _reinitialiser_table() -> void:
 	reinjection_active = false
 	boucles = 0
 	etait_multi = false
+	coups_sentinelle = 0
+	niveau_sentinelle = 0
+	fin_breche = 0.0
 
 
 func _nouvelle_balle_stats() -> void:
@@ -165,6 +187,9 @@ func _baisser_tombantes() -> void:
 
 
 func _contact_table(type: String, corps: Node3D, b: RigidBody3D) -> void:
+	if type == "sentinelle":
+		_touche_sentinelle(b)
+		return
 	if type != "tombante":
 		return
 	var i := int(String(corps.get_meta("nom")).trim_prefix("COL_TOMBANTE_"))
@@ -435,6 +460,15 @@ func _terminal(b, t: Dictionary) -> void:
 		await get_tree().create_timer(1.0, false).timeout
 		_ejecter_sur(b, t)
 		return
+	if breche():
+		fin_breche = temps
+		var valeur := INTRUSION * (1 + niveau_sentinelle)
+		_ajouter_score(valeur)
+		terminal_pret = true
+		_annoncer("intrusion", "INTRUSION", Color(0.3, 1.0, 0.9), valeur)
+		_jingle("super_jackpot", -2.0, 2.5)
+		agitation = 1.0
+		await get_tree().create_timer(2.4, false).timeout
 	if not terminal_pret:
 		_ajouter_score(15000)
 		_son("hack", t["centre"], -8.0)
@@ -555,6 +589,7 @@ func demo_capture() -> void:
 
 
 func _maj_table_physique(_delta: float) -> void:
+	_patrouiller(_delta)
 	if spins_balle - spins_lettre >= SPINS_LETTRE:
 		spins_lettre = spins_balle
 		_gagner_lettre(4)
@@ -586,6 +621,7 @@ func _maj_table_physique(_delta: float) -> void:
 
 
 func _maj_table(delta: float) -> void:
+	_animer_sentinelle(delta)
 	agitation = move_toward(agitation, 0.0, delta * 0.5)
 	var vite := 1.0 + (6.0 if not tenue.is_empty() else 0.0) + (2.0 if noyau_actif else 0.0) + (3.0 if overdrive() else 0.0)
 	angle_anneaux += delta * vite
@@ -646,8 +682,15 @@ func _etat_insert(nom: String) -> Array:
 		var k := int(nom.trim_prefix("INSERT_LOCK_"))
 		allume = billes_lock.size() >= k
 		clignote = (chambre_ouverte and k == billes_lock.size() + 1) or multibille
+	elif nom.begins_with("INSERT_SENTINELLE_"):
+		var k5 := int(nom.trim_prefix("INSERT_SENTINELLE_"))
+		allume = breche() or coups_sentinelle >= k5
+		clignote = breche() or (coups_sentinelle == k5 - 1 and temps < fin_alarme)
+	elif nom == "INSERT_INTRUSION":
+		allume = breche()
+		clignote = breche()
 	elif nom == "INSERT_TERMINAL":
-		clignote = terminal_pret or multibille
+		clignote = terminal_pret or multibille or breche()
 	elif nom == "INSERT_PORT":
 		allume = noyau_actif
 		clignote = not noyau_actif
@@ -668,3 +711,81 @@ func _etat_insert(nom: String) -> Array:
 	else:
 		return super._etat_insert(nom)
 	return [allume, clignote]
+
+
+func breche() -> bool:
+	return temps < fin_breche
+
+
+func _preparer_sentinelle() -> void:
+	sentinelle = _noeud("SENTINELLE")
+	gyro = _noeud("SENTINELLE_GYRO")
+	if gyro:
+		gyro_repos = gyro.transform
+	for k in range(1, 4):
+		var l := _noeud("PAREFEU_LASER_%d" % k)
+		if l:
+			parefeu_lasers.append(l)
+	if sentinelle == null:
+		return
+	sentinelle_repos = sentinelle.transform
+	sentinelle_corps = AnimatableBody3D.new()
+	sentinelle_corps.sync_to_physics = true
+	sentinelle_forme = CollisionShape3D.new()
+	var boite := BoxShape3D.new()
+	boite.size = Vector3(0.030, 0.026, 0.018)
+	sentinelle_forme.shape = boite
+	sentinelle_forme.position = Vector3(0, 0.013, 0)
+	sentinelle_corps.add_child(sentinelle_forme)
+	sentinelle_corps.physics_material_override = _materiau_physique(0.45, 0.1)
+	sentinelle_corps.set_meta("type", "sentinelle")
+	sentinelle_corps.set_meta("nom", "SENTINELLE")
+	add_child(sentinelle_corps)
+	sentinelle_corps.global_transform = sentinelle.global_transform
+
+
+func _patrouiller(delta: float) -> void:
+	if sentinelle == null:
+		return
+	if not breche():
+		phase_patrouille += delta * (0.9 + 0.3 * mini(niveau_sentinelle, 4))
+	var cible_chute := 1.0 if breche() else 0.0
+	var avant := chute_sentinelle
+	chute_sentinelle = move_toward(chute_sentinelle, cible_chute, delta * 2.5)
+	if avant == 0.0 and chute_sentinelle > 0.0:
+		sentinelle_forme.set_deferred("disabled", true)
+	elif avant > 0.0 and chute_sentinelle < 0.5 and cible_chute == 0.0 and sentinelle_forme.disabled:
+		sentinelle_forme.set_deferred("disabled", false)
+	sentinelle.transform = Transform3D(sentinelle_repos.basis, sentinelle_repos.origin + Vector3(sin(phase_patrouille) * DEMI_PATROUILLE, -0.032 * chute_sentinelle, 0))
+	sentinelle_corps.global_transform = sentinelle.global_transform
+
+
+func _touche_sentinelle(b: RigidBody3D) -> void:
+	if breche() or temps - dernier_coup < 0.4:
+		return
+	dernier_coup = temps
+	coups_sentinelle += 1
+	cibles_balle += 1
+	fin_alarme = temps + 1.0
+	agitation = 0.6
+	_son("tombante", b.global_position, 0.0, 0.7)
+	if coups_sentinelle < COUPS_SENTINELLE:
+		_ajouter_score(15000)
+		_annoncer("sentinelle", "SENTINELLE", Color(1.0, 0.15, 0.2), coups_sentinelle)
+		return
+	coups_sentinelle = 0
+	niveau_sentinelle += 1
+	_ajouter_score(75000 * niveau_sentinelle)
+	fin_breche = temps + DUREE_BRECHE
+	_annoncer("sentinelle", "SENTINELLE HS", Color(0.3, 1.0, 0.9), 0)
+	_jingle("hack", -2.0, 2.0)
+	_flash(flashers[1] if flashers.size() > 1 else null, 3.0)
+
+
+func _animer_sentinelle(delta: float) -> void:
+	if gyro:
+		var vite := 0.0 if breche() else (6.0 + (14.0 if temps < fin_alarme else 0.0))
+		gyro.transform = Transform3D(gyro_repos.basis * Basis(Vector3.UP, temps * vite), gyro_repos.origin)
+	var actif := not breche() or fmod(temps * 6.0, 1.0) < 0.15 and fin_breche - temps < 4.0
+	for l in parefeu_lasers:
+		l.visible = actif
