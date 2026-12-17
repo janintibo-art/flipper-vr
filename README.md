@@ -131,6 +131,12 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## v0.24 : La Citadelle, milieu des étages rempli (`blender/plateau_ascension.py`)
+- PUITS AUX VŒUX au centre de chaque étage : une bille lente y tombe et fait un vœu (objectif +1 ou pont-levis baissé, bonus X, super rampe, 50 000), puis ressort vers une batte.
+- CIBLES DE QUÊTE : 3 cibles sur le mur opposé à la rampe, à viser avec l'autre batte. Les 3 = SUPER RAMPE (la prochaine montée rapporte le double).
+- Plateau peint par étape : grand médaillon avec l'emblème de l'étape, couloirs de tir dessinés vers la rampe et les cibles, rose des vents autour du puits, cartouche du nom.
+- Correctif : les textures des étages ne s'affichaient pas (coordonnées de texture désactivées après la fusion des objets).
+
 ## v0.23 : La Citadelle refaite avec de vraies rampes (`blender/generer_ascension.py`, `scripts/tables/ascension/`)
 - Chaque étage est une vraie petite table avec 2 battes, 2 slings, des bumpers et des couloirs en haut. Le seul moyen de monter : viser la RAMPE de l'étage (flèches lumineuses) avec la batte opposée. La bille monte alors sur un rail jusqu'au couloir d'entrée de l'étage suivant. Une bille perdue entre les battes retombe à l'étage du dessous (perte de balle seulement au premier étage).
 - La rampe est fermée tant que l'objectif de l'étape n'est pas rempli (affiché sur l'écran) : village = abattre les 3 tonneaux, moulins = viser entre les ailes qui tournent devant la rampe, puis faire tourner la roue 12 fois, forêt = toucher les arbres (bumpers), douves = baisser le pont-levis avec la cible du treuil, remparts = 3 écus, joute = la rampe allumée change de côté, donjon = libérer le prisonnier du cachot, dragon = frapper le dragon.

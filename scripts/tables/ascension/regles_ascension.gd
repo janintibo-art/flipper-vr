@@ -51,6 +51,11 @@ var cachots := {}
 var corps_par_nom := {}
 var visuels_tombantes := {}
 var allees := {}
+var puits := {}
+var quetes := {}
+var puits_prix := 0
+var puits_occupe := -1
+var super_rampe := false
 
 
 func _preparer_table() -> void:
@@ -89,6 +94,9 @@ func _preparer_table() -> void:
 		var sp := _noeud("SPINNER_ASC_%d" % s)
 		if sp:
 			spinners[s] = {"noeud": sp, "repos": sp.transform, "angle": 0.0, "vitesse": 0.0, "l": _loc(sp.global_position)}
+		var pu := _noeud("PUITS_%d" % s)
+		if pu:
+			puits[s] = _loc(pu.global_position)
 		var ca := _noeud("CACHOT_%d" % s)
 		if ca:
 			cachots[s] = _loc(ca.global_position)
@@ -111,6 +119,9 @@ func _reinitialiser_table() -> void:
 	station_max = 0
 	reprise = 0
 	victoire = false
+	super_rampe = false
+	puits_prix = 0
+	puits_occupe = -1
 	chrono = 0.0
 	chrono_actif = false
 	etages_vus.clear()
@@ -125,6 +136,7 @@ func _reinitialiser_table() -> void:
 		joute_cote.append(-1 if s % 2 == 0 else 1)
 		ecus[s] = [false, false, false]
 		allees[s] = [false, false, false]
+		quetes[s] = [false, false, false]
 		tombees[s] = [false, false, false]
 		for k in 3:
 			_relever_tombante(s, k)
@@ -341,6 +353,7 @@ func _maj_bille(b: RigidBody3D) -> void:
 	_rampes(b, s, x, yr, z)
 	_spinner(b, s, x, yr)
 	_cachot(b, s, x, yr)
+	_puits(b, s, x, yr)
 	_allees(b, s, x, yr)
 	b.set_meta("y_prec", yr)
 	_progression(s)
@@ -371,7 +384,10 @@ func _monte_charge(b: RigidBody3D, s: int, cote: String) -> void:
 	b.freeze = true
 	b.linear_velocity = Vector3.ZERO
 	var pts: Array[Vector3] = pistes["%d_%s" % [s, cote]]
-	_ajouter_score(50000 + 10000 * s)
+	_ajouter_score((50000 + 10000 * s) * (2 if super_rampe else 1))
+	if super_rampe:
+		super_rampe = false
+		_jingle("cibles", -4.0, 1.0)
 	_son("rampe", b.global_position, -1.0)
 	var derniere := s == N_ST - 1
 	if not derniere:
@@ -462,6 +478,49 @@ func _cachot(b: RigidBody3D, s: int, x: float, yr: float) -> void:
 	b.global_position = _monde(c.x, c.y - 0.03, RAYON + 0.002)
 	b.freeze = false
 	b.linear_velocity = (-dir_haut * 1.3 + dir_droite * (-signf(c.x)) * 0.4)
+	b.set_meta("etat", "jeu")
+	_son("ejection", b.global_position)
+
+
+func _puits(b: RigidBody3D, s: int, x: float, yr: float) -> void:
+	if not puits.has(s) or puits_occupe >= 0:
+		return
+	var c: Vector3 = puits[s]
+	if Vector2(x - c.x, yr - (c.y - s * PAS)).length() > 0.016 or _dans_plan(b.linear_velocity).length() > 1.6:
+		return
+	puits_occupe = s
+	b.set_meta("etat", "puits")
+	b.freeze = true
+	b.global_position = _monde(c.x, c.y, RAYON - 0.01)
+	_son("trou", b.global_position)
+	_ajouter_score(10000)
+	var meca := String(ETAGES[s][1])
+	var prix := puits_prix % 4
+	puits_prix += 1
+	if prix == 0 and meca == "pont":
+		pont_fin[s] = temps + DUREE_PONT[0 if s == 6 else 1]
+		_annoncer("texte", "LE PONT S'ABAISSE", Color(0.3, 0.7, 1.0))
+	elif prix == 0 and int(ETAGES[s][2]) > 0 and not ouvert[s]:
+		_annoncer("texte", "VOEU : OBJECTIF +1", COULEUR_OR)
+		_progres(s, 1)
+	elif prix == 1:
+		bonus_mult = mini(5, bonus_mult + 1)
+		_annoncer("texte", "VOEU : BONUS X%d" % bonus_mult, COULEUR_OR)
+	elif prix == 2 and not super_rampe:
+		super_rampe = true
+		_annoncer("texte", "VOEU : SUPER RAMPE", COULEUR_OR)
+	else:
+		_ajouter_score(50000)
+		_annoncer("texte", "VOEU : 50 000", COULEUR_OR)
+	_jingle("cibles", -6.0, 1.2)
+	await get_tree().create_timer(1.2, false).timeout
+	puits_occupe = -1
+	if not is_instance_valid(b):
+		return
+	var cote := -1.0 if puits_prix % 2 == 0 else 1.0
+	b.global_position = _monde(c.x + cote * 0.012, c.y - 0.026, RAYON + 0.002)
+	b.freeze = false
+	b.linear_velocity = -dir_haut * 0.9 + dir_droite * cote * 0.75
 	b.set_meta("etat", "jeu")
 	_son("ejection", b.global_position)
 
@@ -775,6 +834,23 @@ func _contact_table(type: String, corps: Node3D, b: RigidBody3D) -> void:
 		_ajouter_score(5000)
 		_progres(s, 1)
 		return
+	if nom.begins_with("COL_QUETE_") and not nom.begins_with("COL_QUETE_FOND"):
+		delais[cle] = temps
+		var pq := nom.trim_prefix("COL_QUETE_").split("_")
+		var sq := int(pq[0])
+		var kq := int(pq[1])
+		_son("cible", b.global_position)
+		_ajouter_score(3000)
+		if quetes[sq][kq]:
+			return
+		quetes[sq][kq] = true
+		if not (quetes[sq] as Array).has(false):
+			quetes[sq] = [false, false, false]
+			super_rampe = true
+			_ajouter_score(30000)
+			_annoncer("texte", "QUETE : SUPER RAMPE", COULEUR_OR)
+			_jingle("cibles", -4.0, 1.0)
+		return
 	if nom.begins_with("COL_ECU_TREUIL_"):
 		delais[cle] = temps
 		var s2 := int(nom.trim_prefix("COL_ECU_TREUIL_"))
@@ -865,6 +941,13 @@ func _etat_insert(nom: String) -> Array:
 			clignote = temps < pont_fin[s2]
 		else:
 			clignote = ouvert[s2]
+	elif nom.begins_with("INSERT_QUETE_"):
+		allume = quetes[int(p[2])][int(p[3])]
+		clignote = super_rampe and not allume
+	elif nom.begins_with("INSERT_PUITS_"):
+		var vitesse := 14.0 if puits_occupe == int(p[2]) else 3.0
+		var phase := int(temps * vitesse) % 8
+		allume = phase == int(p[3]) or (puits_occupe == int(p[2]) and phase == (int(p[3]) + 4) % 8)
 	elif nom.begins_with("INSERT_ALLEE_"):
 		allume = allees[int(p[2])][int(p[3])]
 	elif nom.begins_with("INSERT_VISEE_"):

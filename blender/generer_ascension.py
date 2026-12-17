@@ -11,6 +11,7 @@ if DOSSIER not in sys.path:
 
 import generer_flipper as gf
 import textures_ascension as ta
+import plateau_ascension as pa
 from generer_flipper import (mat, vide, boite, prisme, mur, cylindre, tore, sphere, texte, objet_bm, sauver_image,
                              bm_prisme, bm_boite, forme_batte, lier, plan_uv, contour_epais)
 
@@ -43,7 +44,7 @@ XR = 0.165
 Y_RAMPE = 0.86
 Y_GRILLE = 0.835
 Z_PISTE = 0.24
-SPEC_COL = ("COL_TOMBANTE", "COL_ECU", "COL_RAMPE", "COL_SPINNER")
+SPEC_COL = ("COL_TOMBANTE", "COL_ECU", "COL_RAMPE", "COL_SPINNER", "COL_QUETE")
 
 # Côté de la rampe (-1 gauche, 1 droite, 0 les deux) et mécanisme de chaque étage
 ETAGES = {
@@ -372,6 +373,7 @@ def station(s, T):
     elif meca == "dragon":
         dragon(s, T)
         bumper(-sg_r * 0.17, y + 0.84, M["bumper_%d" % e], T)
+    milieu(s, sg_r, T)
     if s != 9:
         allees(s, T)
     for sgr in cotes_rampe(s):
@@ -387,6 +389,33 @@ def station(s, T):
             cylindre("BANNIERE_%d_%d_MAT" % (s, sg), 0.004, 0.32, (0, 0, 0), M["bois_sombre"], b, segments=8)
             boite("BANNIERE_%d_%d_TOILE" % (s, sg), 0.003, 0.12, 0.16, (0, 0, 0.22), M["etape_%d" % e], b)
         insert("INSERT_BANNIERE_%d" % s, cercle(0, y + 0.63, 0.022, 6), (1.0, 0.85, 0.2), T)
+
+
+Y_PUITS = 0.715
+Y_QUETE = (0.605, 0.670, 0.735)
+
+
+def milieu(s, sg_r, T):
+    y = yd(s)
+    e = s // 2
+    vide("PUITS_%d" % s, (0.0, y + Y_PUITS, 0), T)
+    cylindre("PUITS_%d_FOND" % s, 0.020, 0.0006, (0.0, y + Y_PUITS, -0.0001), M["trou"], T, segments=32)
+    tore("PUITS_%d_BAGUE" % s, 0.021, 0.002, (0.0, y + Y_PUITS, 0.0008), M["or"], T)
+    for k in range(8):
+        a = math.pi / 2 + k * math.tau / 8
+        insert("INSERT_PUITS_%d_%d" % (s, k), cercle(0.042 * math.cos(a), y + Y_PUITS + 0.042 * math.sin(a), 0.0065, 10), (1.0, 0.8, 0.3), T)
+    if sg_r == 0:
+        return
+    o = -sg_r
+    xf = o * W2
+    plaque = [(xf, y + 0.575), (xf - o * 0.004, y + 0.575), (xf - o * 0.004, y + 0.765), (xf, y + 0.765)]
+    prisme("QUETE_%d_FOND" % s, plaque, 0.0, 0.034, M["bloc_haut"], T, lisse=None)
+    col("COL_QUETE_FOND_%d" % s, plaque, T)
+    for k, yy in enumerate(Y_QUETE):
+        pts = [(xf - o * 0.003, y + yy - 0.022), (xf - o * 0.012, y + yy - 0.022), (xf - o * 0.012, y + yy + 0.022), (xf - o * 0.003, y + yy + 0.022)]
+        prisme("QUETE_%d_%d" % (s, k), pts, 0.0, 0.032, M["etape_%d" % e], T, biseau=0.0012)
+        col("COL_QUETE_%d_%d" % (s, k), pts, T, -0.005, 0.05)
+        insert("INSERT_QUETE_%d_%d" % (s, k), fleche(o * (W2 - 0.045), y + yy, 0.013, -o * math.pi / 2), (1.0, 0.85, 0.25), T)
 
 
 def allees(s, T):
@@ -472,7 +501,7 @@ def bm_ajout_cylindre(bm, r, h, c, segments=12, r2=None):
 
 def uv_boite(bm, echelle):
     bm.normal_update()
-    uv = bm.loops.layers.uv.verify()
+    uv = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         n = f.normal
         ax = max(range(3), key=lambda i: abs(n[i]))
@@ -497,7 +526,7 @@ def materiaux():
     MAT_COL = mat("collision", (1.0, 0.0, 1.0), alpha=0.25)
     gf.MAT_COL = MAT_COL
     for i, f in enumerate(ta.SOLS):
-        M["sol_%d" % i] = mat("sol_etape_%d" % i, rugo=0.5, coat=0.12, image=sauver_image("asc_sol_%d" % i, f()))
+        M["sol_%d" % i] = mat("sol_etape_%d" % i, rugo=0.5, coat=0.12, image=sauver_image("asc_sol_%d" % i, pa.peindre(i, f(), COULEURS_ETAPES[i])))
     M["pierre"] = mat("pierre_mur", rugo=0.85, image=sauver_image("asc_pierre", ta.mur_pierre()))
     M["herbe"] = mat("herbe", rugo=0.95, image=sauver_image("asc_herbe", ta.herbe()))
     M["tuiles"] = mat("tuiles", rugo=0.7, image=sauver_image("asc_tuiles", ta.tuiles()))
@@ -567,7 +596,10 @@ def sol(T, s, y0, y1):
         f = bm.faces.new(vs)
         uv = bm.loops.layers.uv.new("UVMap")
         for l in f.loops:
-            l[uv].uv = ((l.vert.co.x + W2) / W, l.vert.co.y / W)
+            if nom.startswith("PLATEAU"):
+                l[uv].uv = ((l.vert.co.x + W2) / W, (l.vert.co.y - yd(s) - pa.Y0) / (pa.Y1 - pa.Y0))
+            else:
+                l[uv].uv = ((l.vert.co.x + W2) / W, l.vert.co.y / W)
         objet_bm(nom, bm, m, T)
     bm = bmesh.new()
     bm_ajout_boite(bm, W + 0.10, y1 - y0, H_SOL, (0, (y0 + y1) / 2, -H_SOL / 2 - 0.002))
@@ -751,6 +783,10 @@ def fusionner():
         joindre(fixes, "STATIQUE_" + T.name[8:])
         joindre(murs, "COL_MURS_" + T.name[8:])
         joindre(blocs, "COL_BLOC_" + T.name[8:])
+    for me in bpy.data.meshes:
+        if len(me.uv_layers) and not any(u.active_render for u in me.uv_layers):
+            me.uv_layers[0].active = True
+            me.uv_layers[0].active_render = True
 
 
 def exporter(chemin=SORTIE_GLB):
