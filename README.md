@@ -131,6 +131,11 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## v0.23 : La Citadelle refaite avec de vraies rampes (`blender/generer_ascension.py`, `scripts/tables/ascension/`)
+- Chaque étage est une vraie petite table avec 2 battes, 2 slings, des bumpers et des couloirs en haut. Le seul moyen de monter : viser la RAMPE de l'étage (flèches lumineuses) avec la batte opposée. La bille monte alors sur un rail jusqu'au couloir d'entrée de l'étage suivant. Une bille perdue entre les battes retombe à l'étage du dessous (perte de balle seulement au premier étage).
+- La rampe est fermée tant que l'objectif de l'étape n'est pas rempli (affiché sur l'écran) : village = abattre les 3 tonneaux, moulins = viser entre les ailes qui tournent devant la rampe, puis faire tourner la roue 12 fois, forêt = toucher les arbres (bumpers), douves = baisser le pont-levis avec la cible du treuil, remparts = 3 écus, joute = la rampe allumée change de côté, donjon = libérer le prisonnier du cachot, dragon = frapper le dragon.
+- Dernière rampe : la bille est déposée sur le trône = victoire.
+
 ## v0.22 : mode ascension « La Citadelle » (table 7, `blender/generer_ascension.py`, `scripts/tables/ascension/`)
 - Un flipper de 100 m à gravir en 16 étages (6,25 m chacun), avec 2 battes et 2 slings à chaque étage. On monte par les couloirs extérieurs (portes à sens unique) ; une bille qui tombe dans la goulotte centrale redescend à l'étage du dessous. Seule la goulotte du tout premier étage fait perdre la bille.
 - La vue (casque ou caméra) glisse d'étage en étage avec la bille.

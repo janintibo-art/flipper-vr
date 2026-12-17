@@ -11,7 +11,7 @@ const ROUGE := Color(0.85, 0.12, 0.1)
 
 
 func _durees_table() -> Dictionary:
-	return {"etage": 2.0, "banniere": 2.6, "plouf": 1.4, "rune": 0.8, "victoire": 6.5}
+	return {"etage": 2.0, "banniere": 2.6, "plouf": 1.4, "rune": 0.8, "victoire": 6.5, "objectif": 1.2, "ouvert": 2.2, "montee": 1.8}
 
 
 func _chateau(cx: float, base: float, c: Color) -> void:
@@ -76,7 +76,12 @@ func _dessiner_jeu() -> void:
 	_texte(etage, 2, 1, OR_CLAIR)
 	var b := "BALLE %d" % mini(jeu.balle, jeu.NB_BILLES)
 	_texte(b, L - 2 - _largeur(b), 1, OR_CLAIR)
-	_centre(_format(jeu.score), 9, OR, 2)
+	if fmod(temps, 6.0) < 3.6:
+		_centre(_format(jeu.score), 9, OR, 2)
+	else:
+		var obj: String = jeu.objectif()
+		var e := 2 if _largeur(obj, 2) <= L - 2 else 1
+		_centre(obj, 9 if e == 2 else 13, OR_CLAIR if int(temps * 3.0) % 2 == 0 else OR, e)
 	var metres := "%dM" % int(round(jeu.station_max * jeu.PAS))
 	if jeu.temps < jeu.fin_ball_save and int(temps * 4.0) % 2 == 0:
 		metres = "SAVE"
@@ -119,7 +124,7 @@ func _dessiner_attente() -> void:
 		_centre("MEILLEUR SCORE", 13, OR)
 		_centre(_format(jeu.meilleur_score), 23, OR_CLAIR)
 	else:
-		var message := "MONTE PAR LES COULOIRS     LES RUNES BLEUES DONNENT DE L'ELAN     BANNIERES AUX ETAGES 5, 9 ET 13     LA BILLE DANS LE TRONE : VICTOIRE     "
+		var message := "VISE LA RAMPE POUR MONTER     OUVRE LA RAMPE : TONNEAUX, ECUS, CACHOT, DRAGON...     BANNIERES AUX ETAGES 5, 9 ET 13     LA BILLE SUR LE TRONE : VICTOIRE     "
 		var x := L - int(t * 150.0)
 		_texte(message, x, 12, OR, 1)
 
@@ -134,6 +139,8 @@ func _anim_table(t: float, type: String, texte: String, c: Color, valeur: int) -
 			_anim_plouf(t, c)
 		"rune":
 			_anim_rune(t)
+		"montee":
+			_anim_montee(t, texte, c, valeur)
 		"victoire":
 			_anim_victoire(t, valeur)
 		_:
@@ -215,3 +222,15 @@ func _anim_victoire(t: float, valeur: int) -> void:
 		_centre("BONUS", 2, OR, 2)
 		var compte := int(valeur * clampf((t - 3.2) / 1.5, 0.0, 1.0))
 		_centre(_format(compte), 22, OR_CLAIR)
+
+
+func _anim_montee(t: float, texte: String, c: Color, valeur: int) -> void:
+	for cote in [10, 118]:
+		for k in 4:
+			var y := int(fposmod(30.0 - t * 45.0 - k * 9.0, 40.0)) - 4
+			for d in 5:
+				_px(cote - d, y + d, c)
+				_px(cote + d, y + d, c)
+	_centre(texte, 3, c if int(t * 8.0) % 2 == 0 else Color.WHITE, 2)
+	if valeur < 16:
+		_centre("ETAGE %d" % (valeur + 1), 23, OR_CLAIR)

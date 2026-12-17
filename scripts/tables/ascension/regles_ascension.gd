@@ -2,17 +2,23 @@ extends "res://scripts/jeu.gd"
 
 const PAS := 6.25
 const N_ST := 16
-const X_DIV := 0.212
-const Y_PORTE := 0.40
-const Y_POINTE := -0.50
-const X_CANAL := 0.030
+const XR := 0.245
+const Y_FIN_RAMPE := 1.19
 const BANNIERES := [4, 8, 12]
-const EAU := [3.0, 3.24]
-const Y_TROU := 99.30
 const ETAPES := ["LE VILLAGE", "LES MOULINS", "LA FORET", "LES DOUVES", "LES REMPARTS", "LA COUR", "LE DONJON", "LE DRAGON"]
-const VITESSE_RUNE := 5.0
-const DECEL := 1.15
-const AMORTI := 0.1
+# côté de la rampe (-1 gauche, 1 droite, 0 les deux), mécanisme, quantité à atteindre
+const ETAGES := [
+	[-1, "libre", 0], [1, "tonneaux", 3],
+	[-1, "moulin", 0], [1, "roue", 12],
+	[-1, "arbres", 8], [1, "arbres", 12],
+	[-1, "pont", 1], [1, "pont", 1],
+	[-1, "ecus", 3], [1, "ecus", 3],
+	[0, "joute", 0], [0, "joute", 0],
+	[-1, "cachot", 1], [1, "cachot", 2],
+	[-1, "dragon", 3], [1, "dragon", 5],
+]
+const DUREE_PONT := [10.0, 7.0]
+const VITESSE_LIFT := 2.6
 const DUREE_GLISSE := 1.6
 const FORCE_BATTE := 1.5
 const COULEUR_OR := Color(1.0, 0.75, 0.2)
@@ -24,33 +30,43 @@ var glisse_debut := -10.0
 var station_max := 0
 var reprise := 0
 var mobiles: Array[Dictionary] = []
-var volets := {}
 var troncons := {}
-var runes: Array[Dictionary] = []
+var pistes := {}
 var suiveur: Node3D
 var suiveur_repos := Vector3.ZERO
 var victoire := false
 var chrono := 0.0
 var chrono_actif := false
-var dernier_rune := -10.0
-var dernier_plouf := -10.0
 var etages_vus := {}
 var ailes: Array[Node3D] = []
+var prog: Array[int] = []
+var ouvert: Array[bool] = []
+var tombees := {}
+var ecus := {}
+var pont_fin: Array[float] = []
+var joute_cote: Array[int] = []
+var joute_bascule := 0.0
+var spinners := {}
+var cachots := {}
+var corps_par_nom := {}
+var visuels_tombantes := {}
+var allees := {}
 
 
 func _preparer_table() -> void:
 	var glisse := _materiau_physique(0.05, 0.0)
 	var mur_lisse := _materiau_physique(0.35, 0.02)
-	var bloc_mou := _materiau_physique(0.1, 0.0)
+	var rampe_mat := _materiau_physique(0.02, 0.0)
 	for c in get_children():
 		if not c is StaticBody3D:
 			continue
 		var nom := String(c.get_meta("nom", ""))
+		corps_par_nom[nom] = c
 		if nom.begins_with("COL_PLATEAU"):
 			(c as StaticBody3D).physics_material_override = glisse
-		elif nom.begins_with("COL_BLOC"):
-			(c as StaticBody3D).physics_material_override = bloc_mou
-		elif nom.begins_with("COL_") and String(c.get_meta("type", "")) == "mur":
+		elif nom.begins_with("COL_RAMPE"):
+			(c as StaticBody3D).physics_material_override = rampe_mat
+		elif nom.begins_with("COL_") and String(c.get_meta("type", "")) in ["mur", "tombante"]:
 			(c as StaticBody3D).physics_material_override = mur_lisse
 	for s in N_ST:
 		var noeuds: Array[Node3D] = []
@@ -59,14 +75,29 @@ func _preparer_table() -> void:
 			if n:
 				noeuds.append(n)
 		troncons[s] = noeuds
+		for cote in ["G", "D"]:
+			var pts: Array[Vector3] = []
+			var k := 0
+			while true:
+				var v := _noeud("PISTE_%d_%s_%d" % [s, cote, k])
+				if v == null:
+					break
+				pts.append(v.global_position)
+				k += 1
+			if pts.size() > 1:
+				pistes["%d_%s" % [s, cote]] = pts
+		var sp := _noeud("SPINNER_ASC_%d" % s)
+		if sp:
+			spinners[s] = {"noeud": sp, "repos": sp.transform, "angle": 0.0, "vitesse": 0.0, "l": _loc(sp.global_position)}
+		var ca := _noeud("CACHOT_%d" % s)
+		if ca:
+			cachots[s] = _loc(ca.global_position)
+		for k2 in 3:
+			var t := _noeud("TOMBANTE_%d_%d" % [s, k2])
+			if t:
+				visuels_tombantes["%d_%d" % [s, k2]] = {"noeud": t, "repos": t.transform}
 	for n in table.find_children("MOBILE_*", "Node3D", true, false):
 		_creer_mobile(n as Node3D)
-	for n in table.find_children("VOLET_*", "Node3D", true, false):
-		if not String(n.name).ends_with("_PLAQUE") and not String(n.name).ends_with("_AXE"):
-			volets[String(n.name)] = {"noeud": n, "repos": (n as Node3D).transform, "t": -10.0}
-	for n in table.find_children("RUNE_*", "Node3D", true, false):
-		var l := _loc((n as Node3D).global_position)
-		runes.append({"x": l.x, "y": l.y, "nom": String(n.name)})
 	for n in table.find_children("AILES_MOULIN_*", "Node3D", true, false):
 		if not String(n.name).ends_with("_PALES"):
 			ailes.append(n as Node3D)
@@ -83,6 +114,20 @@ func _reinitialiser_table() -> void:
 	chrono = 0.0
 	chrono_actif = false
 	etages_vus.clear()
+	prog.clear()
+	ouvert.clear()
+	pont_fin.clear()
+	joute_cote.clear()
+	for s in N_ST:
+		prog.append(0)
+		ouvert.append(String(ETAGES[s][1]) in ["libre", "moulin", "joute"])
+		pont_fin.append(-10.0)
+		joute_cote.append(-1 if s % 2 == 0 else 1)
+		ecus[s] = [false, false, false]
+		allees[s] = [false, false, false]
+		tombees[s] = [false, false, false]
+		for k in 3:
+			_relever_tombante(s, k)
 	_viser_station(0, true)
 
 
@@ -101,9 +146,6 @@ func _creer_mobile(n: Node3D) -> void:
 	var type := morceaux[1]
 	var corps := AnimatableBody3D.new()
 	corps.sync_to_physics = false
-	if type == "PONT":
-		corps.collision_layer = 0
-		corps.collision_mask = 0
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
@@ -121,7 +163,7 @@ func _creer_mobile(n: Node3D) -> void:
 	var k := int(morceaux[3]) if morceaux.size() > 3 and morceaux[3].is_valid_int() else 0
 	var l := _loc(n.global_position)
 	mobiles.append({"noeud": n, "corps": corps, "type": type, "repos": n.transform, "s": s, "k": k,
-		"x": l.x, "y": l.y, "ouverture": 1.0, "angle": 0.0})
+		"x": l.x, "y": l.y, "ouverture": 0.0})
 
 
 func _creer_battes() -> void:
@@ -214,18 +256,27 @@ func _creer_slings() -> void:
 		slings[cle] = {"a": a, "dir": d}
 
 
+func _station_de(y: float) -> int:
+	return clampi(int(floor((y + 0.1) / PAS)), 0, N_ST - 1)
+
+
 func _bumper(corps: Node3D, b: RigidBody3D) -> void:
 	var d := _dans_plan(b.global_position - corps.global_position)
 	if d.length() < 0.001:
 		d = dir_haut
 	d = d.normalized().rotated(normale, randf_range(-0.15, 0.15))
 	var v := _dans_plan(b.linear_velocity)
-	b.linear_velocity = d * clampf(v.length() * 0.75, 1.1, 2.2)
+	b.linear_velocity = d * clampf(v.length() * 0.8, 1.2, 2.3)
 	_ajouter_score(1000)
 	var i: int = corps.get_meta("index")
 	_son("bumper", corps.global_position)
 	if i - 1 < chapeaux.size():
 		_flash(chapeaux[i - 1], 5.0)
+	var s := _station_de(_loc(b.global_position).y)
+	if String(ETAGES[s][1]) == "arbres":
+		_progres(s, 1)
+	elif String(ETAGES[s][1]) == "joute" and s == 10:
+		_basculer_joute(s)
 
 
 func _creer_bille() -> RigidBody3D:
@@ -247,6 +298,9 @@ func _sling(corps: Node3D, b: RigidBody3D) -> void:
 	_ajouter_score(100)
 	_son("sling", b.global_position)
 	_vibrer(cle.left(1), 0.3)
+	var s := int(cle.split("_")[1])
+	if String(ETAGES[s][1]) == "joute":
+		_basculer_joute(s)
 
 
 func _lancer(force: float) -> void:
@@ -274,148 +328,250 @@ func _maj_bille(b: RigidBody3D) -> void:
 	var x := l.x
 	var y := l.y
 	var z := l.z
-	if z < -0.05 or z > 0.2 or y > PAS * N_ST + 0.2 or y < -0.25 or absf(x) > limite_x:
-		_replacer(b, _station_de(y))
+	var s := _station_de(y)
+	var yr := y - s * PAS
+	if z < -0.05 or z > 0.2 or y > PAS * N_ST + 0.2 or y < -0.25 or absf(x) > limite_x or yr > 1.75:
+		_replacer(b, s)
 		return
-	if y < 0.05 and absf(x) < 0.12:
-		_bille_perdue(b)
+	if yr < 0.05 and absf(x) < 0.12:
+		_chute(b, s)
 		return
-	if _portes(b, x, y):
-		l = _loc(b.global_position)
-		x = l.x
-		y = l.y
-	b.set_meta("y_prec", y)
 	_garder_hors_murs(b, x, z)
 	_recherche_bille(b, x, y)
-	_eau(b, x, y)
-	_runes(b, x, y)
-	_trone(b, x, y)
-	_chute_reprise(b, y)
-	_progression(y)
+	_rampes(b, s, x, yr, z)
+	_spinner(b, s, x, yr)
+	_cachot(b, s, x, yr)
+	_allees(b, s, x, yr)
+	b.set_meta("y_prec", yr)
+	_progression(s)
 
 
-func _station_de(y: float) -> int:
-	return clampi(int(floor((y - Y_PORTE) / PAS)), 0, N_ST - 1)
-
-
-func _portes(b: RigidBody3D, x: float, y: float) -> bool:
-	var yp := float(b.get_meta("y_prec", y))
-	var v := b.linear_velocity
-	var vy := v.dot(dir_haut)
-	var s := int(round((y - Y_PORTE) / PAS))
-	if s >= 0 and s < N_ST and absf(x) > X_DIV and (s > 0 or x > 0.0):
-		var yg := s * PAS + Y_PORTE
-		if vy > 0.0 and yp < yg and y >= yg:
-			var cle := "VOLET_%d_%s" % [s, "G" if x < 0.0 else "D"]
-			if volets.has(cle):
-				volets[cle]["t"] = temps
-			_son("couloir", b.global_position, -6.0, 1.3)
-		elif vy < 0.0 and yp >= yg - 0.001 and y < yg + RAYON:
-			var vx := v.dot(dir_droite)
-			var vz := v.dot(normale)
-			var cote := -signf(x)
-			b.global_position = _monde(x, yg + RAYON + 0.0005, _loc(b.global_position).z)
-			b.linear_velocity = dir_haut * absf(vy) * 0.2 + dir_droite * (cote * maxf(0.45, absf(vx) * 0.5)) + normale * minf(vz, 0.0)
-			b.set_meta("y_prec", yg + RAYON + 0.0005)
-			return true
-	var sc := int(round((y - Y_POINTE) / PAS))
-	if sc >= 1 and sc < N_ST and absf(x) < X_CANAL:
-		var yc := sc * PAS + Y_POINTE
-		if vy > 0.0 and yp <= yc + 0.001 and y > yc - RAYON:
-			var cote2 := signf(x) if absf(x) > 0.002 else (1.0 if randf() < 0.5 else -1.0)
-			var vit := maxf(0.4, _dans_plan(v).length() * 0.85)
-			b.global_position = _monde(x, yc - RAYON - 0.0005, _loc(b.global_position).z)
-			b.linear_velocity = (dir_droite * cote2 * 0.8 + dir_haut * 0.6) * vit
-			b.set_meta("y_prec", yc - RAYON - 0.0005)
-			_son("couloir", b.global_position, -8.0, 0.7)
-			return true
-	return false
-
-
-func _eau(b: RigidBody3D, x: float, y: float) -> void:
-	var s := int(floor(y / PAS))
-	if s != 6 and s != 7:
+func _rampes(b: RigidBody3D, s: int, x: float, yr: float, z: float) -> void:
+	if yr < Y_FIN_RAMPE or z < 0.045:
 		return
-	var ys := y - s * PAS
-	if ys < EAU[0] + 0.012 or ys > EAU[1] - 0.012:
+	for sg in [-1, 1]:
+		if absf(x - sg * XR) > 0.04:
+			continue
+		var cote := "G" if sg < 0 else "D"
+		if not pistes.has("%d_%s" % [s, cote]):
+			continue
+		if String(ETAGES[s][1]) == "joute" and joute_cote[s] != sg:
+			b.linear_velocity = -dir_haut * 1.0
+			b.angular_velocity = Vector3.ZERO
+			_ajouter_score(5000)
+			_son("herse", b.global_position, -2.0)
+			_annoncer("texte", "PAS PAR LA !", Color(1.0, 0.4, 0.2))
+			return
+		_monte_charge(b, s, cote)
 		return
-	for m in mobiles:
-		if m["type"] == "PONT" and int(m["s"]) == s and float(m["ouverture"]) < 0.08:
-			var demi := 0.065
-			if absf(x - float(m["x"])) < demi - 0.004:
-				return
-	_plouf(b, s)
 
 
-func _plouf(b: RigidBody3D, s: int) -> void:
-	dernier_plouf = temps
-	_son("plouf", b.global_position)
-	_annoncer("plouf", "PLOUF !", Color(0.3, 0.7, 1.0))
-	_replacer(b, s)
-
-
-func _replacer(b: RigidBody3D, s: int) -> void:
-	var cote := -1.0 if randf() < 0.5 else 1.0
-	b.global_position = _monde(cote * 0.185, s * PAS + 0.34, RAYON + 0.002)
-	b.linear_velocity = -dir_haut * 0.2
+func _monte_charge(b: RigidBody3D, s: int, cote: String) -> void:
+	b.set_meta("etat", "lift")
+	b.freeze = true
+	b.linear_velocity = Vector3.ZERO
+	var pts: Array[Vector3] = pistes["%d_%s" % [s, cote]]
+	_ajouter_score(50000 + 10000 * s)
+	_son("rampe", b.global_position, -1.0)
+	var derniere := s == N_ST - 1
+	if not derniere:
+		_annoncer("montee", "EN HAUT !", Color(0.4, 0.8, 1.0), s + 1)
+		_viser_station(s + 1)
+	else:
+		_annoncer("montee", "VERS LE TRONE", COULEUR_OR, s + 1)
+	var tw := create_tween()
+	var precedent := b.global_position
+	for p in pts:
+		var duree := maxf(0.05, precedent.distance_to(p + normale * 0.006) / VITESSE_LIFT)
+		tw.tween_property(b, "global_position", p + normale * 0.006, duree)
+		precedent = p + normale * 0.006
+	if derniere:
+		tw.parallel().tween_property(self, "vue_y", vue_y + 4.5, 2.4)
+	await tw.finished
+	if not is_instance_valid(b):
+		return
+	if derniere:
+		_victoire(b)
+		return
+	var fin := pts[pts.size() - 1]
+	b.global_position = fin + normale * 0.002
+	b.freeze = false
+	b.linear_velocity = -dir_haut * 0.6
 	b.angular_velocity = Vector3.ZERO
-	b.set_meta("y_prec", s * PAS + 0.34)
+	b.set_meta("etat", "jeu")
 	b.set_meta("immobile", 0.0)
 
 
-func _runes(b: RigidBody3D, x: float, y: float) -> void:
-	if temps - dernier_rune < 0.4:
+func _chute(b: RigidBody3D, s: int) -> void:
+	if s == 0:
+		_bille_perdue(b)
 		return
-	var v := _dans_plan(b.linear_velocity)
-	var vy := v.dot(dir_haut)
-	if vy < 0.3:
+	if s <= reprise:
+		_perte_reprise(b)
 		return
-	for r in runes:
-		if absf(x - float(r["x"])) < 0.05 and absf(y - float(r["y"])) < 0.035:
-			dernier_rune = temps
-			var s := _station_de(y)
-			var nv := Vector3.ZERO
-			if s == N_ST - 1:
-				var vy0 := _vitesse_tir(Y_TROU - y, 0.8)
-				var duree := log((DECEL + AMORTI * vy0) / (DECEL + AMORTI * 0.8)) / AMORTI
-				nv = dir_haut * vy0 + dir_droite * (-x / duree)
-			else:
-				var vx := clampf(v.dot(dir_droite) * 0.1, -0.03, 0.03)
-				nv = dir_haut * maxf(VITESSE_RUNE, vy) + dir_droite * vx
-			b.linear_velocity = nv + normale * minf(0.0, b.linear_velocity.dot(normale))
-			b.angular_velocity = Vector3.ZERO
-			_son("rune", b.global_position)
-			_ajouter_score(2000)
-			_annoncer("rune", "ELAN", Color(0.4, 0.8, 1.0))
-			return
-
-
-func _vitesse_tir(dy: float, vf: float) -> float:
-	var bas := vf
-	var haut := 12.0
-	for k in 40:
-		var v0 := (bas + haut) * 0.5
-		var d := (v0 - vf) / AMORTI - DECEL / (AMORTI * AMORTI) * log((DECEL + AMORTI * v0) / (DECEL + AMORTI * vf))
-		if d < dy:
-			bas = v0
-		else:
-			haut = v0
-	return (bas + haut) * 0.5
-
-
-func _trone(b: RigidBody3D, x: float, y: float) -> void:
-	if victoire or absf(y - Y_TROU) > 0.03 or absf(x) > 0.03:
+	b.set_meta("etat", "chute")
+	b.freeze = true
+	_son("bille_perdue", b.global_position, -10.0, 1.4)
+	_annoncer("texte", "ETAGE %d" % s, Color(0.8, 0.5, 0.3))
+	_viser_station(s - 1)
+	await get_tree().create_timer(1.0, false).timeout
+	if not is_instance_valid(b):
 		return
-	if Vector2(x, y - Y_TROU).length() < 0.021 and _dans_plan(b.linear_velocity).length() < 2.2:
-		_victoire(b)
+	_replacer(b, s - 1)
+	b.freeze = false
+	b.set_meta("etat", "jeu")
+
+
+func _replacer(b: RigidBody3D, s: int) -> void:
+	var x := -0.246
+	if s > 0 and randf() < 0.5:
+		x = 0.246
+	b.global_position = _monde(x, s * PAS + 0.38, RAYON + 0.002)
+	b.linear_velocity = -dir_haut * 0.4
+	b.angular_velocity = Vector3.ZERO
+	b.set_meta("immobile", 0.0)
+
+
+func _spinner(b: RigidBody3D, s: int, x: float, yr: float) -> void:
+	if not spinners.has(s):
+		return
+	var sp: Dictionary = spinners[s]
+	var l: Vector3 = sp["l"]
+	var ys := l.y - s * PAS
+	var yp := float(b.get_meta("y_prec", yr))
+	if absf(x - l.x) < 0.028 and ((yp < ys and yr >= ys) or (yp > ys and yr <= ys)):
+		var v := _dans_plan(b.linear_velocity).length()
+		sp["vitesse"] = clampf(v * 22.0, 8.0, 60.0) * (1.0 if yr > yp else -1.0)
+
+
+func _cachot(b: RigidBody3D, s: int, x: float, yr: float) -> void:
+	if not cachots.has(s):
+		return
+	var c: Vector3 = cachots[s]
+	if Vector2(x - c.x, yr - (c.y - s * PAS)).length() > 0.016 or _dans_plan(b.linear_velocity).length() > 1.8:
+		return
+	b.set_meta("etat", "cachot")
+	b.freeze = true
+	b.global_position = _monde(c.x, c.y, RAYON - 0.01)
+	_son("trou", b.global_position)
+	_ajouter_score(25000)
+	_progres(s, 1)
+	await get_tree().create_timer(1.0, false).timeout
+	if not is_instance_valid(b):
+		return
+	b.global_position = _monde(c.x, c.y - 0.03, RAYON + 0.002)
+	b.freeze = false
+	b.linear_velocity = (-dir_haut * 1.3 + dir_droite * (-signf(c.x)) * 0.4)
+	b.set_meta("etat", "jeu")
+	_son("ejection", b.global_position)
+
+
+func _allees(b: RigidBody3D, s: int, x: float, yr: float) -> void:
+	if s == 9 or yr < 1.19 or yr > 1.25 or absf(x) > 0.07:
+		return
+	var k := clampi(int(round(x / 0.05)) + 1, 0, 2)
+	var cle := "allee_%d_%d" % [s, k]
+	if temps - float(delais.get(cle, -10.0)) < 0.6:
+		return
+	delais[cle] = temps
+	_ajouter_score(2000)
+	_son("couloir", b.global_position, -4.0)
+	if allees[s][k]:
+		return
+	allees[s][k] = true
+	if not (allees[s] as Array).has(false):
+		allees[s] = [false, false, false]
+		bonus_mult = mini(5, bonus_mult + 1)
+		_ajouter_score(25000)
+		_annoncer("texte", "BLASONS X%d" % bonus_mult, COULEUR_OR)
+		_jingle("cibles", -4.0, 1.0)
+
+
+func _progres(s: int, n: int) -> void:
+	var besoin := int(ETAGES[s][2])
+	if besoin <= 0 or ouvert[s]:
+		return
+	prog[s] += n
+	if prog[s] >= besoin:
+		prog[s] = besoin
+		_ouvrir(s)
+	elif String(ETAGES[s][1]) != "roue":
+		_annoncer("objectif", objectif(s), Color(1.0, 0.8, 0.35), prog[s])
+
+
+func _ouvrir(s: int) -> void:
+	ouvert[s] = true
+	_ajouter_score(50000)
+	_son("herse", _monde(0.0, s * PAS + 0.85, 0.0), 0.0)
+	var textes := {"tonneaux": "RAMPE OUVERTE", "roue": "LA ROUE A TOURNE", "arbres": "LA FORET S'OUVRE",
+		"ecus": "HERSE LEVEE", "cachot": "TU AS LA CLE", "dragon": "DRAGON ASSOMME"}
+	_annoncer("ouvert", String(textes.get(String(ETAGES[s][1]), "RAMPE OUVERTE")), COULEUR_OR, s)
+	_jingle("etage", -4.0, 1.0)
+
+
+func _basculer_joute(s: int) -> void:
+	if temps - joute_bascule < 0.2:
+		return
+	joute_bascule = temps
+	joute_cote[s] = -joute_cote[s]
+
+
+func _tomber(s: int, k: int) -> void:
+	var cle := "%d_%d" % [s, k]
+	tombees[s][k] = true
+	var c := corps_par_nom.get("COL_TOMBANTE_" + cle) as StaticBody3D
+	if c:
+		c.collision_layer = 0
+		c.collision_mask = 0
+	if visuels_tombantes.has(cle):
+		var v: Dictionary = visuels_tombantes[cle]
+		var n: Node3D = v["noeud"]
+		n.transform = (v["repos"] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.05, 0.0))
+
+
+func _relever_tombante(s: int, k: int) -> void:
+	var cle := "%d_%d" % [s, k]
+	var c := corps_par_nom.get("COL_TOMBANTE_" + cle) as StaticBody3D
+	if c:
+		c.collision_layer = 1
+		c.collision_mask = 1
+	if visuels_tombantes.has(cle):
+		var v: Dictionary = visuels_tombantes[cle]
+		(v["noeud"] as Node3D).transform = v["repos"]
+
+
+func objectif(s: int = -1) -> String:
+	if s < 0:
+		s = station_vue
+	var besoin := int(ETAGES[s][2])
+	match String(ETAGES[s][1]):
+		"libre":
+			return "VISE LA RAMPE"
+		"tonneaux":
+			return "RAMPE OUVERTE" if ouvert[s] else "TONNEAUX %d/%d" % [prog[s], besoin]
+		"moulin":
+			return "PASSE LE MOULIN"
+		"roue":
+			return "RAMPE OUVERTE" if ouvert[s] else "ROUE %d/%d" % [prog[s], besoin]
+		"arbres":
+			return "RAMPE OUVERTE" if ouvert[s] else "ARBRES %d/%d" % [prog[s], besoin]
+		"pont":
+			return ("PONT BAISSE %d" % ceili(pont_fin[s] - temps)) if temps < pont_fin[s] else "CIBLE : PONT-LEVIS"
+		"ecus":
+			return "RAMPE OUVERTE" if ouvert[s] else "ECUS %d/3" % prog[s]
+		"joute":
+			return "RAMPE %s" % ("GAUCHE" if joute_cote[s] < 0 else "DROITE")
+		"cachot":
+			return "RAMPE OUVERTE" if ouvert[s] else "CACHOT %d/%d" % [prog[s], besoin]
+		"dragon":
+			return "RAMPE OUVERTE" if ouvert[s] else "DRAGON %d/%d" % [prog[s], besoin]
+	return ""
 
 
 func _victoire(b: RigidBody3D) -> void:
 	victoire = true
 	b.set_meta("etat", "trou")
 	b.freeze = true
-	b.linear_velocity = Vector3.ZERO
-	b.global_position = _monde(0.0, Y_TROU, RAYON - 0.01)
 	_son("trou", b.global_position)
 	var bonus := 1000000 + maxi(0, int(900.0 - chrono)) * 1000 + (NB_BILLES - balle + 1) * 250000
 	if en_jeu:
@@ -430,15 +586,9 @@ func _victoire(b: RigidBody3D) -> void:
 	meilleur_score = maxi(meilleur_score, score)
 	fin_partie_bloquee = temps + 2.0
 	_annoncer("game_over", "FIN DE PARTIE", COULEUR_OR, score)
+	station_vue = -1
 	_viser_station(0)
 	super._servir_bille(false)
-
-
-func _chute_reprise(b: RigidBody3D, y: float) -> void:
-	if reprise <= 0:
-		return
-	if y < reprise * PAS + Y_POINTE - 0.06:
-		_perte_reprise(b)
 
 
 func _perte_reprise(b: RigidBody3D) -> void:
@@ -484,12 +634,7 @@ func _bonus_fin_balle() -> int:
 	return station_max * 10000 + 1000
 
 
-func _progression(y: float) -> void:
-	var s := _station_de(y)
-	if s > station_vue:
-		_viser_station(s)
-	elif s < station_vue and y < station_vue * PAS + Y_POINTE - 0.25:
-		_viser_station(s)
+func _progression(s: int) -> void:
 	if s > station_max:
 		station_max = s
 		if en_jeu and not etages_vus.has(s):
@@ -507,6 +652,8 @@ func _progression(y: float) -> void:
 			else:
 				_annoncer("etage", "ETAGE %d" % (s + 1), Color(1.0, 0.8, 0.35), s)
 				_jingle("etage", -5.0, 1.0)
+	if s != station_vue and glisse_debut < 0.0:
+		_viser_station(s)
 
 
 func _viser_station(s: int, immediat: bool = false) -> void:
@@ -536,57 +683,49 @@ func decalage_vue() -> Vector3:
 func _maj_table_physique(delta: float) -> void:
 	if chrono_actif and en_jeu:
 		chrono += delta
+	if temps - joute_bascule > 2.5 and station_vue == 11:
+		_basculer_joute(11)
 	for m in mobiles:
-		_maj_mobile(m)
+		_maj_mobile(m, delta)
 
 
-func _maj_mobile(m: Dictionary) -> void:
+func _maj_mobile(m: Dictionary, delta: float) -> void:
 	var n: Node3D = m["noeud"]
 	var repos: Transform3D = m["repos"]
 	var k: int = m["k"]
 	var s: int = m["s"]
+	var corps: AnimatableBody3D = m["corps"]
 	match String(m["type"]):
 		"MOULIN":
-			var sens := (1.0 if s % 2 == 0 else -1.0) * (1.0 if k == 0 else -1.0)
-			n.transform = repos * Transform3D(Basis(Vector3.UP, temps * 1.15 * sens), Vector3.ZERO)
+			var sens := 1.0 if s % 2 == 0 else -1.0
+			n.transform = repos * Transform3D(Basis(Vector3.UP, temps * (1.6 if s == 2 else 2.0) * sens), Vector3.ZERO)
 		"FLEAU":
-			var a := 1.3 * sin(TAU * temps / 3.0 + k * 1.9 + s)
+			var a := 1.1 * sin(TAU * temps / 2.6 + k * 1.9 + s)
 			n.transform = repos * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
-		"HERSE":
-			var periode := 4.4
-			var phase := fmod(temps + k * periode * 0.5 + s * 0.7, periode) / periode
-			var cible := 1.0 if phase < 0.62 else 0.0
-			if cible < float(m["ouverture"]) and _bille_pres(float(m["y"]), 0.045):
-				cible = float(m["ouverture"])
-			m["ouverture"] = move_toward(float(m["ouverture"]), cible, get_physics_process_delta_time() * 1.6)
-			n.transform = repos * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.078 * float(m["ouverture"]), 0.0))
+		"GRILLE":
+			var cible := 1.0 if ouvert[s] else 0.0
+			m["ouverture"] = move_toward(float(m["ouverture"]), cible, delta * 1.5)
+			n.transform = repos * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.062 * float(m["ouverture"]), 0.0))
 		"PONT":
-			var periode := 4.2 if s == 6 else 3.6
-			var phase := fmod(temps + (k * periode * 0.5 if s == 6 else 0.0), periode) / periode
-			var cible := 1.0 if phase > (0.62 if s == 6 else 0.72) else 0.0
-			if cible > float(m["ouverture"]) and _bille_sur(float(m["x"]), float(m["y"]) - 0.12, 0.08):
-				cible = float(m["ouverture"])
-			m["ouverture"] = move_toward(float(m["ouverture"]), cible, get_physics_process_delta_time() * 2.2)
-			n.transform = repos * Transform3D(Basis(Vector3.RIGHT, -1.45 * float(m["ouverture"])), Vector3.ZERO)
+			var cible2 := 1.0 if temps < pont_fin[s] else 0.0
+			if cible2 < float(m["ouverture"]) and _bille_sur(float(m["x"]), float(m["y"]), 0.06):
+				cible2 = float(m["ouverture"])
+			m["ouverture"] = move_toward(float(m["ouverture"]), cible2, delta * 2.0)
+			n.transform = repos * Transform3D(Basis(Vector3.RIGHT, PI * 0.5 * float(m["ouverture"])), Vector3.ZERO)
+			corps.collision_layer = 0 if float(m["ouverture"]) > 0.85 else 1
+			corps.collision_mask = corps.collision_layer
 		"DRAGON":
-			n.transform = repos * Transform3D(Basis(Vector3.UP, 0.25 * sin(TAU * temps / 4.6 + 1.0)), Vector3(0.17 * sin(TAU * temps / 4.6), 0.0, 0.0))
-	var corps: AnimatableBody3D = m["corps"]
+			var amp := 0.13 if s == 15 else 0.10
+			var periode := 3.6 if s == 15 else 4.6
+			n.transform = repos * Transform3D(Basis(Vector3.UP, 0.25 * sin(TAU * temps / periode + 1.0)), Vector3(amp * sin(TAU * temps / periode), 0.0, 0.0))
 	corps.global_transform = n.global_transform
-
-
-func _bille_pres(y: float, marge: float) -> bool:
-	for b in billes:
-		if is_instance_valid(b) and b.get_meta("etat") == "jeu":
-			if absf(_loc(b.global_position).y - y) < marge:
-				return true
-	return false
 
 
 func _bille_sur(x: float, y: float, marge: float) -> bool:
 	for b in billes:
 		if is_instance_valid(b) and b.get_meta("etat") == "jeu":
 			var l := _loc(b.global_position)
-			if absf(l.y - y) < 0.16 and absf(l.x - x) < marge:
+			if absf(l.y - y) < 0.05 and absf(l.x - x) < marge:
 				return true
 	return false
 
@@ -620,26 +759,61 @@ func _recherche_bille(b: RigidBody3D, x: float, y: float) -> void:
 
 
 func _contact_table(type: String, corps: Node3D, b: RigidBody3D) -> void:
-	if type != "mobile":
-		return
-	var nom := String(corps.get_meta("nom"))
+	var nom := String(corps.get_meta("nom", ""))
 	var cle := "contact_" + nom
 	if temps - float(delais.get(cle, -10.0)) < 0.25:
 		return
+	if type == "tombante" and nom.begins_with("COL_TOMBANTE_"):
+		delais[cle] = temps
+		var p := nom.trim_prefix("COL_TOMBANTE_").split("_")
+		var s := int(p[0])
+		var k := int(p[1])
+		if tombees[s][k]:
+			return
+		_tomber(s, k)
+		_son("cible", b.global_position)
+		_ajouter_score(5000)
+		_progres(s, 1)
+		return
+	if nom.begins_with("COL_ECU_TREUIL_"):
+		delais[cle] = temps
+		var s2 := int(nom.trim_prefix("COL_ECU_TREUIL_"))
+		pont_fin[s2] = temps + DUREE_PONT[0 if s2 == 6 else 1]
+		_son("herse", b.global_position, -2.0, 0.8)
+		_ajouter_score(10000)
+		_annoncer("texte", "LE PONT S'ABAISSE", Color(0.3, 0.7, 1.0))
+		return
+	if nom.begins_with("COL_ECU_"):
+		delais[cle] = temps
+		var p2 := nom.trim_prefix("COL_ECU_").split("_")
+		var s3 := int(p2[0])
+		var k3 := int(p2[1])
+		_son("cible", b.global_position)
+		_ajouter_score(5000)
+		if not ecus[s3][k3]:
+			ecus[s3][k3] = true
+			_progres(s3, 1)
+		return
+	if type != "mobile":
+		return
 	delais[cle] = temps
 	if nom.begins_with("MOBILE_DRAGON"):
-		_ajouter_score(5000)
+		var s4 := int(nom.split("_")[2])
+		_ajouter_score(10000)
 		_son("dragon", b.global_position, -2.0)
-		_annoncer("texte", "GRRR !", Color(1.0, 0.25, 0.1))
-	elif nom.begins_with("MOBILE_HERSE"):
-		_son("herse", b.global_position, -4.0)
+		if not ouvert[s4]:
+			_progres(s4, 1)
+	elif nom.begins_with("MOBILE_GRILLE"):
+		_son("herse", b.global_position, -6.0)
+	elif nom.begins_with("MOBILE_MOULIN"):
+		_son("fleau", b.global_position, -6.0)
 		_ajouter_score(500)
 	else:
 		_son("fleau", b.global_position, -4.0)
 		_ajouter_score(1000)
 
 
-func _maj_table(_delta: float) -> void:
+func _maj_table(delta: float) -> void:
 	if glisse_debut > -1.0:
 		var t := clampf((temps - glisse_debut) / DUREE_GLISSE, 0.0, 1.0)
 		vue_y = lerpf(glisse_depart, station_vue * PAS, smoothstep(0.0, 1.0, t))
@@ -650,31 +824,77 @@ func _maj_table(_delta: float) -> void:
 		suiveur.global_position = suiveur_repos + decalage_vue()
 	for k in ailes.size():
 		if ailes[k].is_visible_in_tree():
-			ailes[k].rotate_object_local(Vector3.UP, _delta * (0.6 + 0.15 * k))
-	for cle in volets:
-		var v: Dictionary = volets[cle]
-		var age := temps - float(v["t"])
-		var a := 1.1 * clampf(1.0 - age / 0.45, 0.0, 1.0)
-		var n: Node3D = v["noeud"]
-		n.transform = (v["repos"] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO)
+			ailes[k].rotate_object_local(Vector3.UP, delta * (0.6 + 0.15 * k))
+	for s in spinners:
+		var sp: Dictionary = spinners[s]
+		var v := float(sp["vitesse"])
+		if absf(v) > 1.5:
+			var avant := int(floor(float(sp["angle"]) / PI))
+			sp["angle"] = float(sp["angle"]) + v * delta
+			sp["vitesse"] = v * exp(-1.1 * delta)
+			if int(floor(float(sp["angle"]) / PI)) != avant:
+				_ajouter_score(500)
+				_son("spinner", (sp["noeud"] as Node3D).global_position, -6.0)
+				_progres(int(s), 1)
+		else:
+			sp["vitesse"] = 0.0
+			sp["angle"] = lerpf(float(sp["angle"]), roundf(float(sp["angle"]) / TAU) * TAU, minf(1.0, delta * 4.0))
+		(sp["noeud"] as Node3D).transform = (sp["repos"] as Transform3D) * Transform3D(Basis(Vector3.RIGHT, float(sp["angle"])), Vector3.ZERO)
 
 
 func _etat_insert(nom: String) -> Array:
 	var allume := false
 	var clignote := false
-	if nom.begins_with("INSERT_COULOIR_"):
-		var s := int(nom.split("_")[2])
-		allume = s <= station_max
-		clignote = s == station_vue + 1
-	elif nom.begins_with("INSERT_RUNE"):
-		allume = true
-		clignote = temps - dernier_rune < 0.8
+	var p := nom.split("_")
+	if nom.begins_with("INSERT_OBJ_"):
+		var s := int(p[2])
+		var k := int(p[3])
+		var besoin := int(ETAGES[s][2])
+		if ouvert[s] and besoin > 0:
+			clignote = true
+		elif besoin > 0:
+			allume = k < int(6.0 * prog[s] / besoin)
+		else:
+			allume = s <= station_max
+	elif nom.begins_with("INSERT_RAMPE_"):
+		var s2 := int(p[2])
+		var sg := -1 if p[3] == "G" else 1
+		if String(ETAGES[s2][1]) == "joute":
+			clignote = joute_cote[s2] == sg
+		elif String(ETAGES[s2][1]) == "pont":
+			clignote = temps < pont_fin[s2]
+		else:
+			clignote = ouvert[s2]
+	elif nom.begins_with("INSERT_ALLEE_"):
+		allume = allees[int(p[2])][int(p[3])]
+	elif nom.begins_with("INSERT_VISEE_"):
+		var s4 := int(p[2])
+		var sg2 := -1 if p[3] == "G" else 1
+		var actif := ouvert[s4]
+		if String(ETAGES[s4][1]) == "joute":
+			actif = joute_cote[s4] == sg2
+		elif String(ETAGES[s4][1]) == "pont":
+			actif = temps < pont_fin[s4]
+		allume = actif and int(temps * 5.0) % 4 == int(p[4])
+		clignote = false
+	elif nom.begins_with("INSERT_TONNEAU_"):
+		allume = tombees[int(p[2])][int(p[3])]
+	elif nom.begins_with("INSERT_ECU_TREUIL_"):
+		clignote = temps >= pont_fin[int(p[3])]
+		allume = not clignote
+	elif nom.begins_with("INSERT_ECU_"):
+		allume = ecus[int(p[2])][int(p[3])]
+	elif nom.begins_with("INSERT_DRAGON_"):
+		allume = int(p[3]) < prog[int(p[2])]
+	elif nom.begins_with("INSERT_CACHOT_") or nom.begins_with("INSERT_ROUE_"):
+		clignote = not ouvert[int(p[2])]
+		allume = not clignote
+	elif nom.begins_with("INSERT_COULOIR_"):
+		allume = int(p[2]) <= station_max
 	elif nom.begins_with("INSERT_BANNIERE_"):
-		var s2 := int(nom.trim_prefix("INSERT_BANNIERE_"))
-		allume = reprise >= s2
+		var s3 := int(p[2])
+		allume = reprise >= s3
 		clignote = not allume
-	elif nom == "INSERT_COURONNE":
-		clignote = true
 	else:
 		clignote = true
 	return [allume, clignote]
@@ -688,5 +908,5 @@ func demo_capture() -> void:
 	reprise = 4
 	var b := billes[0] if billes.size() > 0 else _creer_bille()
 	b.freeze = true
-	b.global_position = _monde(-0.05, 0.9, RAYON)
+	b.global_position = _monde(-0.05, 0.7, RAYON)
 	_annoncer("texte", "LA CITADELLE", COULEUR_OR)

@@ -76,7 +76,7 @@ def bille(s, x, y):
 
 
 def rendre(echantillons=24, largeur=1280, hauteur=720, filtre=None):
-    ga.construire()
+    ga.construire(decor="--sans-decor" not in sys.argv)
     for o in bpy.data.objects:
         if o.name.startswith("COL_"):
             o.hide_render = True
@@ -100,15 +100,17 @@ def rendre(echantillons=24, largeur=1280, hauteur=720, filtre=None):
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ".gdignore"), "w").close()
     vues = {
-        "1_depart": (0, vue_joueur(0, 22, (0.0, 2.2, 0.0))),
+        "1_depart": (0, vue_joueur(0, 22, (0.0, 0.85, 0.0))),
         "2_au_loin": (0, (Vector((0.0, -1.12, 1.75)), ga.monde(0, 40, 2.0), 28)),
         "3_ensemble": (0, (ga.monde(-9.0, -6.0, 6.0), ga.monde(0, 30, 0), 26)),
-        "4_remparts": (8, vue_joueur(8, 22, (0.0, 2.6, 0.0))),
-        "5_douves": (6, vue_joueur(6, 24, (0.0, 2.8, 0.0))),
-        "6_sommet": (15, vue_joueur(15, 22, (0.0, 3.0, 0.3))),
+        "4_remparts": (8, vue_joueur(8, 22, (0.0, 0.85, 0.0))),
+        "5_douves": (6, vue_joueur(6, 22, (0.0, 0.85, 0.0))),
+        "6_sommet": (15, vue_joueur(15, 22, (0.0, 1.0, 0.1))),
         "7_chateau": (11, (ga.monde(-7.0, ga.yd(11), 7.5), ga.monde(0, 101, 1.5), 30)),
-        "8_moulin": (2, vue_joueur(2, 24, (0.0, 3.0, 0.0))),
+        "8_moulin": (2, vue_joueur(2, 22, (0.0, 0.85, 0.0))),
     }
+    for k in range(ga.N_ST):
+        vues["d_%02d" % k] = (k, (ga.monde(0.0, ga.yd(k) + 0.72, 2.7), ga.monde(0.0, ga.yd(k) + 0.72, 0.0), 32))
     for nom, (s, (pos, cible, focale)) in vues.items():
         if filtre and nom not in filtre:
             continue

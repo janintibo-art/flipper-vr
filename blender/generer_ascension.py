@@ -37,25 +37,380 @@ BANNIERES = (4, 8, 12)
 Y_TROU = 99.30
 EAU = (3.00, 3.24)
 
-OBSTACLES = {
-    0: [("bumper", 0.0, 2.4), ("bumper", -0.23, 3.0), ("bumper", 0.23, 3.0)],
-    1: [("tonneau", -0.12, 2.6), ("tonneau", 0.0, 3.3), ("tonneau", 0.23, 2.2), ("bumper", -0.23, 4.0), ("bumper", 0.23, 4.0)],
-    2: [("moulin", 0.0, 3.0)],
-    3: [("bumper", 0.0, 2.2), ("moulin", 0.0, 3.7)],
-    4: [("arbres", 1.9, 4)],
-    5: [("arbres", 1.7, 4), ("bumper", 0.0, 3.7)],
-    6: [("douves", 2)],
-    7: [("douves", 3), ("fleau", -1, 4.3)],
-    8: [("herse", -1, 3.0), ("herse", 1, 3.0)],
-    9: [("fleau", -1, 2.4), ("fleau", 1, 3.6)],
-    10: [("bumper", -0.22, 2.3), ("bumper", 0.0, 2.3), ("bumper", 0.22, 2.3), ("bumper", 0.0, 2.9)],
-    11: [("fleau", 1, 2.2), ("fleau", -1, 3.3), ("bumper", 0.0, 4.4)],
-    12: [("herse", 0, 2.6), ("bumper", -0.23, 3.6), ("bumper", 0.0, 3.6), ("bumper", 0.23, 3.6)],
-    13: [("moulin2", -0.215, 2.8), ("moulin2", 0.215, 3.5), ("bumper", 0.0, 4.2)],
-    14: [("herse", -1, 2.4), ("herse", 1, 3.4), ("fleau", 1, 4.5)],
-    15: [("dragon", 5.05), ("bumper", -0.23, 2.6), ("bumper", 0.23, 2.6)],
+Y_HAUT = 1.42
+ARC_C = 1.14
+XR = 0.165
+Y_RAMPE = 0.86
+Y_GRILLE = 0.835
+Z_PISTE = 0.24
+SPEC_COL = ("COL_TOMBANTE", "COL_ECU", "COL_RAMPE", "COL_SPINNER")
+
+# Côté de la rampe (-1 gauche, 1 droite, 0 les deux) et mécanisme de chaque étage
+ETAGES = {
+    0: (-1, "libre"), 1: (1, "tonneaux"),
+    2: (-1, "moulin"), 3: (1, "roue"),
+    4: (-1, "arbres"), 5: (1, "arbres"),
+    6: (-1, "pont"), 7: (1, "pont"),
+    8: (-1, "ecus"), 9: (1, "ecus"),
+    10: (0, "joute"), 11: (0, "joute"),
+    12: (-1, "cachot"), 13: (1, "cachot"),
+    14: (-1, "dragon"), 15: (1, "dragon"),
 }
-RUNES = {s: [(-0.12, 1.0), (0.12, 1.0)] for s in range(N_ST)}
+
+
+def cotes_rampe(s):
+    c = ETAGES[s][0]
+    return (-1, 1) if c == 0 else (c,)
+
+
+def arche(n=40, r=W2, yc=ARC_C, a0=0.0, a1=math.pi):
+    return [(r * math.cos(a0 + (a1 - a0) * k / n), yc + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+
+
+def y_arche(x):
+    return ARC_C + math.sqrt(max(0.0, W2 * W2 - x * x))
+
+
+def piste(s, sg):
+    xr = sg * X_FIN
+    y = yd(s)
+    pts = [(xr, y + 1.22, 0.066), (xr, y + 1.30, 0.075), (xr, y + 1.45, 0.13), (sg * 0.30, y + 1.75, Z_PISTE)]
+    if s < N_ST - 1:
+        yn = yd(s + 1)
+        pts += [(sg * 0.305, y + 3.4, Z_PISTE + 0.01), (sg * 0.305, yn - 0.25, Z_PISTE), (sg * 0.27, yn + 0.30, 0.17),
+                (sg * 0.246, yn + 0.46, 0.06), (sg * 0.246, yn + 0.38, R + 0.002)]
+    else:
+        pts += [(sg * 0.305, y + 3.2, Z_PISTE + 0.01), (sg * 0.24, L_TOT - 0.9, Z_PISTE), (sg * 0.08, L_TOT - 0.35, 0.18),
+                (0.0, L_TOT - 0.08, 0.13), (0.0, L_TOT + 0.06, 0.10)]
+    return pts
+
+
+AXE = [(0.212, 0.72, 0.0), (0.234, 0.775, 0.004), (0.243, 0.85, 0.012), (0.245, 0.96, 0.030), (0.245, 1.10, 0.052), (0.245, 1.22, 0.064)]
+X_FIN = 0.245
+ANG = math.atan2(0.454, 1.0)
+BOUCHE = (0.204, 0.702)
+
+
+def axe_bouche(sg):
+    return (sg * math.sin(ANG), math.cos(ANG)), (math.cos(ANG), -sg * math.sin(ANG))
+
+
+def repere(sg, px, py, y0=0.0):
+    ax, pe = axe_bouche(sg)
+    ox, oy = sg * BOUCHE[0], BOUCHE[1] + y0
+    return (ox + px * pe[0] + py * ax[0], oy + px * pe[1] + py * ax[1])
+
+
+def rampe(s, sg, T):
+    e = s // 2
+    y = yd(s)
+    suf = "_%d_%s" % (s, "G" if sg < 0 else "D")
+    plast = [(sg * p[0], y + p[1], p[2]) for p in AXE]
+    fil = [plast[-1], (sg * X_FIN, y + 1.29, 0.070)]
+    supports = [((sg * 0.245, y + 0.96, 0.030), -sg * 0.028), ((sg * 0.245, y + 1.10, 0.052), -sg * 0.028)]
+    gf.construire_rampe(T, M, suf, plast, fil, supports, mat_rampe=M["rampe"], entree=(0.035, -0.0042))
+    ax, pe = axe_bouche(sg)
+    p0 = (sg * AXE[0][0], AXE[0][1])
+    co = (p0[0] + sg * 0.028 * pe[0], p0[1] + sg * 0.028 * pe[1])
+    ci = (p0[0] - sg * 0.028 * pe[0], p0[1] - sg * 0.028 * pe[1])
+    bloc = [(sg * W2, 0.58), co, (sg * 0.262, 0.775), (sg * 0.270, 0.85), (sg * 0.272, 0.95), (sg * W2, 0.95)]
+    if sg > 0:
+        bloc = bloc[::-1]
+    prisme("PORTE%s_BLOC" % suf, decale(bloc, y), 0.0, 0.034, M["bloc"], T, biseau=0.002)
+    col("COL_PORTE%s_BLOC" % suf, decale(bloc, y), T)
+    debut = (ci[0] - 0.10 * ax[0], ci[1] - 0.10 * ax[1])
+    mur("PORTE%s_ENTONNOIR" % suf, decale([debut, ci], y), 0.010, 0.034, M["bloc_haut"], T)
+    cylindre("PORTE%s_BORNE" % suf, 0.007, 0.036, (debut[0], y + debut[1], 0), M["or"], T, segments=12)
+    sous = [(sg * 0.218, 0.95), (sg * 0.218, 1.10), (sg * 0.218, y_arche(0.218) + 0.01)]
+    col("COL_SOUS_RAMPE%s" % suf, decale(gf.contour_epais(sous, 0.008), y), T, -0.005, 0.02)
+    pts = piste(s, sg)
+    gf.convertir(gf.courbe("PISTE" + suf, pts, T, M["chrome"], rayon=0.0016, resolution=3))
+    for dx in (-0.0085, 0.0085):
+        gf.convertir(gf.courbe("PISTE%s_RAIL_%d" % (suf, int(dx * 10000)), [(p[0] + dx, p[1], p[2] - 0.009) for p in pts], T, M["chrome"], rayon=0.0014, resolution=3))
+    for k, p in enumerate(pts):
+        vide("PISTE%s_%d" % (suf, k), p, T)
+    yy = y + 1.9
+    yfin = (yd(s + 1) - 0.4) if s < N_ST - 1 else L_TOT - 1.0
+    k = 0
+    while yy < yfin:
+        cylindre("PISTE%s_POTEAU_%d" % (suf, k), 0.0035, Z_PISTE - 0.11, (sg * 0.305, yy, 0.11), M["bois_sombre"], T, segments=6)
+        k += 1
+        yy += 0.45
+    tour = vide("TREUIL%s" % suf, (sg * (X_FIN - 0.02), y + 1.47, 0.0), T)
+    cylindre("TREUIL%s_PILIER" % suf, 0.035, 0.075, (0, 0.0, 0), M["pierre"], tour, segments=10)
+    cylindre("TREUIL%s_TOIT" % suf, 0.042, 0.045, (0, 0.0, 0.075), M["tuiles"], tour, segments=10, r2=0.0)
+    fx, fy = repere(sg, 0.0, -0.10)
+    insert("INSERT_RAMPE%s" % suf, fleche(fx, y + fy, 0.022, -sg * ANG), COULEURS_ETAPES[e], T)
+    return plast
+
+
+def cadre(s, sg, T, nom):
+    y = yd(s)
+    ox, oy = repere(sg, 0.0, 0.0)
+    v = vide(nom, (ox, y + oy, 0.0), T)
+    v.rotation_euler = (0, 0, -sg * ANG)
+    return v
+
+
+def grille(s, sg, T):
+    k = 0 if sg < 0 else 1
+    c = cadre(s, sg, T, "PORTE_GRILLE_%d_%d" % (s, k))
+    v = vide("MOBILE_GRILLE_%d_%d" % (s, k), (0, 0, 0.0), c)
+    lw = 0.056
+    bm = bmesh.new()
+    for i in range(6):
+        bm_ajout_boite(bm, 0.0035, 0.004, 0.05, (-lw / 2 + i * lw / 5, 0, 0.025))
+    for z in (0.012, 0.03, 0.046):
+        bm_ajout_boite(bm, lw, 0.004, 0.004, (0, 0, z))
+    objet_bm("GRILLE_%d_%d_FER" % (s, k), bm, M["fer"], v)
+    for dx in (-0.032, 0.032):
+        boite("GRILLE_%d_%d_MONTANT_%d" % (s, k, int(dx * 1000)), 0.010, 0.012, 0.075, (dx, 0, 0.0375), M["bloc_haut"], c)
+        px, py = repere(sg, dx, 0.0)
+        col("COL_GRILLE_MONTANT_%d_%d_%d" % (s, k, int(dx * 1000)), cercle(px, yd(s) + py, 0.007, 8), T)
+    boite("GRILLE_%d_%d_LINTEAU" % (s, k), 0.076, 0.014, 0.014, (0, 0, 0.082), M["bloc_haut"], c)
+
+
+def pont_levis(s, sg, T):
+    k = 0 if sg < 0 else 1
+    c = cadre(s, sg, T, "PORTE_PONT_%d_%d" % (s, k))
+    v = vide("MOBILE_PONT_%d_%d" % (s, k), (0, 0.004, 0.0), c)
+    bm = bm_boite(0.056, 0.004, 0.095, (0, 0, 0.0475))
+    objet_uv("PONT_%d_%d_TABLIER" % (s, k), bm, M["bois"], v, 0.06)
+    for dx in (-0.032, 0.032):
+        boite("PONT_%d_%d_TOUR_%d" % (s, k, int(dx * 1000)), 0.012, 0.014, 0.10, (dx, 0.01, 0.05), M["bloc_haut"], c)
+        px, py = repere(sg, dx, 0.01)
+        col("COL_PONT_TOUR_%d_%d_%d" % (s, k, int(dx * 1000)), cercle(px, yd(s) + py, 0.007, 8), T)
+        cylindre("PONT_%d_%d_CHAINE_%d" % (s, k, int(dx * 1000)), 0.0012, 0.10, (dx * 0.8, 0.01, 0.0), M["fer"], c, segments=5)
+    eau = [repere(sg, -0.05, -0.105), repere(sg, 0.05, -0.105), repere(sg, 0.05, -0.005), repere(sg, -0.05, -0.005)]
+    if sg < 0:
+        eau = eau[::-1]
+    prisme("EAU_%d_%d" % (s, k), decale(eau, yd(s)), -0.0004, 0.0006, M["eau"], T, lisse=None)
+    cible_simple(s, "TREUIL", -sg * 0.06, 1.12, T, M["toile_bleue"], 0.0)
+
+
+def cible_simple(s, nom, x, y_rel, T, m, rot):
+    y = yd(s) + y_rel
+    cle = "%s_%d" % (nom, s)
+    c, si = math.cos(rot), math.sin(rot)
+    pts = [(-0.022, -0.004), (0.022, -0.004), (0.022, 0.004), (-0.022, 0.004)]
+    pts = [(x + px * c - py * si, y + px * si + py * c) for px, py in pts]
+    prisme(cle + "_FACE", pts, 0.0, 0.032, m, T, biseau=0.0015)
+    col("COL_ECU_%s" % cle, pts, T, -0.005, 0.05)
+    insert("INSERT_ECU_%s" % cle, cercle(x - 0.03 * si, y - 0.03 * c, 0.010, 12), (1.0, 0.85, 0.25), T)
+
+
+def ecus(s, sg, T):
+    o = -sg
+    for k, (x, yy) in enumerate(((o * 0.02, 1.07), (o * 0.09, 1.10), (o * 0.16, 1.09))):
+        rot = math.atan2(-0.0, 1.0) + o * (0.15 * k - 0.05)
+        cle = "ECU_%d_%d" % (s, k)
+        y = yd(s) + yy
+        c, si = math.cos(rot), math.sin(rot)
+        pts = [(-0.022, -0.004), (0.022, -0.004), (0.022, 0.004), (-0.022, 0.004)]
+        pts = [(x + px * c - py * si, y + px * si + py * c) for px, py in pts]
+        bl = [(px * 0.024, py * 0.024) for px, py in [(-0.9, 0.8), (0.9, 0.8), (0.9, 0.0), (0.5, -0.7), (0.0, -1.0), (-0.5, -0.7), (-0.9, 0.0)]]
+        v = vide(cle, (x, y - 0.006, 0.02), T)
+        v.rotation_euler = (math.pi / 2, 0, rot)
+        prisme(cle + "_BOUCLIER", bl, -0.002, 0.002, M["etape_%d" % (s // 2)], v, biseau=0.0008)
+        prisme(cle + "_PIED", pts, 0.0, 0.006, M["noir_mat"], T)
+        col("COL_ECU_%d_%d" % (s, k), pts, T, -0.005, 0.05)
+        insert("INSERT_ECU_%d_%d" % (s, k), cercle(x, y - 0.035, 0.010, 12), (1.0, 0.85, 0.25), T)
+
+
+def tonneaux(s, sg, T):
+    o = -sg
+    for k, (x, yy) in enumerate(((o * 0.03, 1.02), (o * 0.09, 1.045), (o * 0.15, 1.02))):
+        y = yd(s) + yy
+        nom = "TOMBANTE_%d_%d" % (s, k)
+        v = vide(nom, (x, y, 0.0), T)
+        cylindre(nom + "_FUT", 0.019, 0.036, (0, 0, 0), M["bois_clair"], v, segments=14)
+        for z in (0.006, 0.030):
+            tore(nom + "_CERCLE_%d" % int(z * 1000), 0.0195, 0.0016, (0, 0, z), M["fer"], v, seg=14, seg2=4)
+        col("COL_" + nom, cercle(x, y, 0.020, 12), T, -0.005, 0.05)
+        insert("INSERT_TONNEAU_%d_%d" % (s, k), cercle(x, y - 0.045, 0.009, 10), (1.0, 0.6, 0.15), T)
+
+
+def moulin_rampe(s, sg, T):
+    x, y = repere(sg, -sg * 0.058, -0.075)
+    y += yd(s)
+    v = vide("MOBILE_MOULIN_%d_0" % s, (x, y, 0), T)
+    cylindre("MOULIN_%d_MOYEU" % s, 0.014, 0.040, (0, 0, 0.0), M["bois_sombre"], v, segments=12)
+    for kk in range(2):
+        a = kk * math.pi
+        lp = 0.052
+        bm = bm_boite(lp, 0.014, 0.026, (lp / 2 + 0.010, 0, 0.015))
+        for vv in bm.verts:
+            vv.co = Matrix.Rotation(a, 3, "Z") @ vv.co
+        objet_uv("MOULIN_%d_PALE_%d" % (s, kk), bm, M["bois"], v, 0.1)
+    cylindre("MOULIN_%d_CAPOT" % s, 0.016, 0.012, (0, 0, 0.040), M["toile_rouge"], v, segments=12, r2=0.006)
+    col("COL_MOULIN_AXE_%d" % s, cercle(x, y, 0.015, 10), T)
+
+
+def roue(s, sg, T):
+    o = -sg
+    x = o * 0.20
+    y = yd(s)
+    for dx in (-0.032, 0.032):
+        mur("ALLEE_%d_%d" % (s, int(dx * 1000)), [(x + dx, y + 0.86), (x + dx, y + 1.06)], 0.008, 0.034, M["bloc_haut"], T)
+        cylindre("ALLEE_%d_%d_BOUT" % (s, int(dx * 1000)), 0.006, 0.036, (x + dx, y + 0.86, 0), M["or"], T, segments=10)
+    v = vide("SPINNER_ASC_%d" % s, (x, y + 0.96, 0.034), T)
+    bm = bm_boite(0.052, 0.003, 0.026, (0, 0, -0.014))
+    objet_uv("SPINNER_ASC_%d_PALE" % s, bm, M["bois"], v, 0.05)
+    cylindre("SPINNER_ASC_%d_AXE" % s, 0.002, 0.058, (-0.029, 0, 0), M["chrome"], v, segments=6, axe="X")
+    insert("INSERT_ROUE_%d" % s, fleche(x, y + 0.80, 0.016), (0.95, 0.8, 0.2), T)
+
+
+def cachot(s, sg, T):
+    o = -sg
+    x, y = o * 0.13, yd(s) + 1.06
+    vide("CACHOT_%d" % s, (x, y, 0), T)
+    cylindre("CACHOT_%d_FOND" % s, 0.020, 0.0006, (x, y, -0.0001), M["trou"], T, segments=32)
+    tore("CACHOT_%d_BAGUE" % s, 0.021, 0.002, (x, y, 0.0008), M["fer"], T)
+    arc = [(x + 0.03 * math.cos(a), y + 0.03 * math.sin(a)) for a in [math.radians(d) for d in range(20, 161, 14)]]
+    mur("CACHOT_%d_MURET" % s, arc, 0.006, 0.028, M["bloc_haut"], T)
+    for i in range(4):
+        cylindre("CACHOT_%d_BARREAU_%d" % (s, i), 0.0016, 0.03, (x - 0.015 + i * 0.01, y + 0.028, 0.0), M["fer"], T, segments=5)
+    insert("INSERT_CACHOT_%d" % s, fleche(x, y - 0.075, 0.016), (0.7, 0.4, 1.0), T)
+
+
+def dragon(s, T):
+    y = yd(s) + 1.07
+    v = vide("MOBILE_DRAGON_%d_0" % s, (0.0, y, 0.0), T)
+    bm = bm_boite(0.075, 0.05, 0.04, (0, 0, 0.02), biseau=0.007)
+    objet_bm("DRAGON_%d_TETE" % s, bm, M["dragon"], v, lisse=40)
+    bm = bm_boite(0.05, 0.035, 0.018, (0, -0.035, 0.011), biseau=0.005)
+    objet_bm("DRAGON_%d_MACHOIRE" % s, bm, M["dragon"], v, lisse=40)
+    for sg in (-1, 1):
+        cylindre("DRAGON_%d_CORNE_%d" % (s, sg), 0.006, 0.04, (sg * 0.028, 0.016, 0.034), M["bloc_haut"], v, segments=8, r2=0.0)
+        sphere("DRAGON_%d_OEIL_%d" % (s, sg), 0.006, (sg * 0.021, -0.022, 0.03), M["oeil"], v, seg=10, anneaux=6)
+    for k in range(5 if s == 15 else 3):
+        insert("INSERT_DRAGON_%d_%d" % (s, k), cercle(-0.04 * ((5 if s == 15 else 3) - 1) / 2 + k * 0.04, yd(s) + 0.92, 0.010, 10), (1.0, 0.2, 0.1), T)
+
+
+def station(s, T):
+    y = yd(s)
+    e = s // 2
+    sg_r, meca = ETAGES[s]
+    gauche = [(-X_CANAL, -0.03), (-X_CANAL, 0.100)] + BLOC[1:] + [(-W2, 0.264), (-W2, -0.03)]
+    droite = [(-p[0], p[1]) for p in gauche]
+    if s == 0:
+        droite = [(X_CANAL, -0.03), (X_DIV, -0.03), (X_DIV, 0.236)] + [(-p[0], p[1]) for p in reversed(BLOC)]
+    for nom, pts in (("BLOC_G_%d" % s, gauche), ("BLOC_D_%d" % s, droite)):
+        pts = decale(pts, y)
+        prisme(nom, pts, 0.0, 0.034, M["bloc"], T, biseau=0.002)
+        col("COL_" + nom, pts, T)
+    if s > 0:
+        col("COL_FOND_%d" % s, [(-W2, y - 0.06), (W2, y - 0.06), (W2, y - 0.03), (-W2, y - 0.03)], T, -0.005, 0.12)
+    for sg, cote in ((-1, "G"), (1, "D")):
+        if True:
+            y_bas = 0.226 if (s == 0 and cote == "D") else 0.305
+            mur("DIV_%s_%d" % (cote, s), [(sg * (X_DIV - 0.0055), y + y_bas), (sg * (X_DIV - 0.0055), y + Y_PORTE)], 0.008, 0.034, M["bloc_haut"], T)
+        cylindre("DIV_%s_%d_POTEAU" % (cote, s), 0.004, 0.036, (sg * (X_DIV - 0.004), y + Y_PORTE, 0), M["or"], T, segments=12)
+        insert("INSERT_COULOIR_%d_%s" % (s, cote), fleche(sg * (X_DIV + W2) / 2, y + 0.33, 0.016, math.pi), COULEURS_ETAPES[e], T)
+    arc = arche(r=W2 + 0.007)
+    mur("ARCHE_%d" % s, decale(arc, y), 0.014, 0.034, M["bloc_haut"], T)
+    for sg in (-1, 1):
+        cote_pts = sorted([p for p in arc if p[0] * sg > 0.001], key=lambda p: -abs(p[0]))
+        coin = cote_pts + [(0.0, Y_HAUT + 0.03), (sg * W2, Y_HAUT + 0.03)]
+        prisme("COIN_HAUT_%d_%d" % (s, sg), decale(coin, y), 0.0, 0.03, M["bloc"], T, lisse=None)
+    for sg, cote in ((-1, "G"), (1, "D")):
+        tri = SLING if sg < 0 else miroir(SLING)
+        gf.construire_sling("SLING_%s_%d" % (cote, s), decale(tri, y), M["toile_rouge"] if cote == "G" else M["toile_bleue"], T, M)
+        batte("BATTE_%s_%d" % (cote, s), (sg * PIVOT[0], y + PIVOT[1]), math.radians(-28) if sg < 0 else math.radians(180 + 28), T)
+    texte("NUMERO_%d" % s, "%d" % (s + 1), 0.04, (0, y + 0.47, 0.0003), M["etape_%d" % e], T)
+    prisme("BLASON_%d" % s, [(px * 0.04, y + 0.475 + py * 0.04) for px, py in
+                              [(-0.8, 0.75), (0.8, 0.75), (0.8, 0.0), (0.45, -0.6), (0.0, -0.95), (-0.45, -0.6), (-0.8, 0.0)]],
+           -0.0005, 0.0002, M["bloc_haut"], T, lisse=None)
+    texte("NOM_ETAPE_%d" % s, ETAPES[e], 0.026, (0, y + 0.40, 0.0003), M["blanc_texte"], T, espacement=1.1)
+    for k in range(6):
+        insert("INSERT_OBJ_%d_%d" % (s, k), cercle(-0.0625 + k * 0.025, y + 0.56, 0.008, 10), COULEURS_ETAPES[e], T)
+    for sgr in cotes_rampe(s):
+        rampe(s, sgr, T)
+        if meca == "pont":
+            pont_levis(s, sgr, T)
+        elif meca not in ("libre", "moulin", "joute"):
+            grille(s, sgr, T)
+    if meca == "tonneaux":
+        tonneaux(s, sg_r, T)
+        bumper(-sg_r * 0.17, y + 0.78, M["bumper_%d" % e], T)
+    elif meca == "libre":
+        bumper(0.10, y + 1.02, M["bumper_%d" % e], T)
+        bumper(0.03, y + 0.84, M["bumper_%d" % e], T)
+    elif meca == "moulin":
+        moulin_rampe(s, sg_r, T)
+        bumper(-sg_r * 0.12, y + 1.04, M["bumper_%d" % e], T)
+        bumper(-sg_r * 0.04, y + 0.88, M["bumper_%d" % e], T)
+    elif meca == "roue":
+        roue(s, sg_r, T)
+        moulin_rampe(s, sg_r, T)
+        bumper(-sg_r * 0.07, y + 1.05, M["bumper_%d" % e], T)
+    elif meca == "arbres":
+        o = -sg_r
+        for (x, yy) in ((o * 0.05, 1.04), (o * 0.15, 1.10), (o * 0.12, 0.90)):
+            bumper(x, y + yy, M["bumper_%d" % e], T)
+        for k, (x, yy) in enumerate(((o * 0.24, 0.80), (o * 0.235, 0.98), (o * 0.15, 1.24))):
+            nom = "ARBRE_%d_%d" % (s, k)
+            cylindre(nom + "_TRONC", 0.008, 0.03, (x, y + yy, 0), M["tronc"], T, segments=8)
+            cylindre(nom + "_CIME", 0.022, 0.05, (x, y + yy, 0.022), M["feuillage" if k % 2 else "feuillage_clair"], T, segments=7, r2=0.0)
+            col("COL_" + nom, cercle(x, y + yy, 0.009, 8), T)
+    elif meca == "pont":
+        bumper(sg_r * 0.02, y + 1.12, M["bumper_%d" % e], T)
+        bumper(-sg_r * 0.16, y + 0.92, M["bumper_%d" % e], T)
+    elif meca == "ecus":
+        ecus(s, sg_r, T)
+        bumper(-sg_r * 0.14, y + 0.80, M["bumper_%d" % e], T)
+        if s == 9:
+            fleau_centre(s, T)
+    elif meca == "joute":
+        bumper(0.0, y + 1.05, M["bumper_%d" % e], T)
+        bumper(-0.06, y + 0.86, M["bumper_%d" % e], T)
+        bumper(0.06, y + 0.86, M["bumper_%d" % e], T)
+    elif meca == "cachot":
+        cachot(s, sg_r, T)
+        bumper(-sg_r * 0.02, y + 0.86, M["bumper_%d" % e], T)
+        bumper(-sg_r * 0.20, y + 0.86, M["bumper_%d" % e], T)
+    elif meca == "dragon":
+        dragon(s, T)
+        bumper(-sg_r * 0.17, y + 0.84, M["bumper_%d" % e], T)
+    if s != 9:
+        allees(s, T)
+    for sgr in cotes_rampe(s):
+        x0, y0 = -sgr * 0.05, 0.25
+        x1, y1 = repere(sgr, 0.0, -0.03)
+        ang = math.atan2(x1 - x0, y1 - y0)
+        for k, t in enumerate((0.42, 0.56, 0.70)):
+            insert("INSERT_VISEE_%d_%s_%d" % (s, "G" if sgr < 0 else "D", k),
+                   fleche(x0 + (x1 - x0) * t, y + y0 + (y1 - y0) * t, 0.014, -ang), COULEURS_ETAPES[e], T)
+    if s in BANNIERES:
+        for sg in (-1, 1):
+            b = vide("BANNIERE_%d_%s" % (s, "G" if sg < 0 else "D"), (sg * (W2 + 0.03), y + 0.45, 0.10), T)
+            cylindre("BANNIERE_%d_%d_MAT" % (s, sg), 0.004, 0.32, (0, 0, 0), M["bois_sombre"], b, segments=8)
+            boite("BANNIERE_%d_%d_TOILE" % (s, sg), 0.003, 0.12, 0.16, (0, 0, 0.22), M["etape_%d" % e], b)
+        insert("INSERT_BANNIERE_%d" % s, cercle(0, y + 0.63, 0.022, 6), (1.0, 0.85, 0.2), T)
+
+
+def allees(s, T):
+    y = yd(s)
+    e = s // 2
+    for k, x in enumerate((-0.075, -0.025, 0.025, 0.075)):
+        mur("ALLEE_HAUT_%d_%d" % (s, k), [(x, y + 1.17), (x, y + 1.27)], 0.006, 0.030, M["bloc_haut"], T)
+        cylindre("ALLEE_HAUT_%d_%d_BOUT" % (s, k), 0.005, 0.032, (x, y + 1.17, 0), M["or"], T, segments=10)
+    for k, x in enumerate((-0.05, 0.0, 0.05)):
+        insert("INSERT_ALLEE_%d_%d" % (s, k), cercle(x, y + 1.215, 0.009, 12), COULEURS_ETAPES[e], T)
+        prisme("ALLEE_%d_%d_BLASON" % (s, k), [(x + px * 0.012, y + 1.245 + py * 0.012) for px, py in
+                                               [(-0.8, 0.75), (0.8, 0.75), (0.8, 0.0), (0.45, -0.6), (0.0, -0.95), (-0.45, -0.6), (-0.8, 0.0)]],
+               -0.0004, 0.0003, M["or"], T, lisse=None)
+
+
+def fleau_centre(s, T):
+    y = yd(s) + 1.27
+    v = vide("MOBILE_FLEAU_%d_0" % s, (0.0, y, 0.0), T)
+    cylindre("FLEAU_%d_PIVOT" % s, 0.014, 0.05, (0, 0, 0), M["fer"], v, segments=12)
+    bm = bm_boite(0.016, 0.12, 0.018, (0, -0.065, 0.014))
+    objet_uv("FLEAU_%d_BRAS" % s, bm, M["bois_sombre"], v, 0.05)
+    sphere("FLEAU_%d_MASSE" % s, 0.018, (0, -0.13, 0.02), M["fer"], v, seg=12, anneaux=8)
+    col("COL_FLEAU_PIVOT_%d" % s, cercle(0.0, y, 0.015, 10), T)
+
 
 MAT_COL = None
 M = {}
@@ -179,6 +534,7 @@ def materiaux():
         "dragon": mat("ecailles_dragon", (0.22, 0.02, 0.02), metal=0.3, rugo=0.35),
         "oeil": mat("oeil_dragon", (1.0, 0.8, 0.1), emission=(1.0, 0.7, 0.05), force=5.0),
         "pommeau": mat("pommeau_lanceur", (0.6, 0.05, 0.03), rugo=0.15),
+        "rampe": mat("rampe_bois_vernis", (0.30, 0.16, 0.06), rugo=0.35, coat=0.4),
         "ecran": mat("ECRAN_dmd", (0.02, 0.01, 0.0), rugo=0.2, emission=(0.2, 0.08, 0.0), force=1.0),
     })
     for i, c in enumerate(COULEURS_ETAPES):
@@ -202,13 +558,17 @@ def cercle(x, y, r, n=24):
 
 
 def sol(T, s, y0, y1):
-    bm = bmesh.new()
-    vs = [bm.verts.new((-W2, y0, 0)), bm.verts.new((W2, y0, 0)), bm.verts.new((W2, y1, 0)), bm.verts.new((-W2, y1, 0))]
-    f = bm.faces.new(vs)
-    uv = bm.loops.layers.uv.new("UVMap")
-    for l in f.loops:
-        l[uv].uv = ((l.vert.co.x + W2) / W, l.vert.co.y / W)
-    objet_bm("PLATEAU_%d" % s, bm, M["sol_%d" % (s // 2)], T)
+    ym = min(y1, yd(s) + Y_HAUT + 0.03)
+    for nom, ya, yb, m in (("PLATEAU_%d" % s, y0, ym, M["sol_%d" % (s // 2)]), ("CHEMIN_%d" % s, ym, y1, M["paves"])):
+        if yb - ya < 0.01:
+            continue
+        bm = bmesh.new()
+        vs = [bm.verts.new((-W2, ya, 0)), bm.verts.new((W2, ya, 0)), bm.verts.new((W2, yb, 0)), bm.verts.new((-W2, yb, 0))]
+        f = bm.faces.new(vs)
+        uv = bm.loops.layers.uv.new("UVMap")
+        for l in f.loops:
+            l[uv].uv = ((l.vert.co.x + W2) / W, l.vert.co.y / W)
+        objet_bm(nom, bm, m, T)
     bm = bmesh.new()
     bm_ajout_boite(bm, W + 0.10, y1 - y0, H_SOL, (0, (y0 + y1) / 2, -H_SOL / 2 - 0.002))
     objet_uv("CAUSSEE_%d" % s, bm, M["pierre"], T, 0.9)
@@ -256,58 +616,6 @@ def batte(nom, pivot, rot, T):
     return o
 
 
-def station(s, T):
-    y = yd(s)
-    e = s // 2
-    if s == 0:
-        gauche = [(-W2, -0.03), (-X_CANAL, -0.03)] + BLOC + [(-X_DIV, 0.40), (-W2, 0.44)]
-        droite = [(X_CANAL, -0.03), (X_DIV, -0.03), (X_DIV, 0.236)] + [(-p[0], p[1]) for p in reversed(BLOC)]
-    else:
-        gauche = [(-X_CANAL, Y_POINTE)] + BLOC + [(-X_DIV, -0.05)]
-        droite = [(-p[0], p[1]) for p in gauche]
-    for nom, pts in (("BLOC_G_%d" % s, gauche), ("BLOC_D_%d" % s, droite)):
-        pts = decale(pts, y)
-        prisme(nom, pts, 0.0, 0.034, M["bloc"], T, biseau=0.002)
-        col("COL_" + nom, pts, T)
-    for sg, cote in ((-1, "G"), (1, "D")):
-        if s == 0 and cote == "G":
-            continue
-        y_bas = 0.236 if s > 0 or cote == "G" else 0.236
-        mur("DIV_%s_%d" % (cote, s), [(sg * (X_DIV - 0.0055), y + y_bas - 0.01), (sg * (X_DIV - 0.0055), y + Y_PORTE)], 0.008, 0.034, M["bloc_haut"], T)
-        cylindre("DIV_%s_%d_POTEAU" % (cote, s), 0.004, 0.036, (sg * (X_DIV - 0.004), y + Y_PORTE, 0), M["or"], T, segments=12)
-        v = vide("VOLET_%d_%s" % (s, cote), (sg * (X_DIV + W2) / 2, y + Y_PORTE, 0.045), T)
-        boite("VOLET_%d_%s_PLAQUE" % (s, cote), W2 - X_DIV - 0.012, 0.002, 0.040, (0, 0, -0.02), M["fer"], v, biseau=0.0005)
-        cylindre("VOLET_%d_%s_AXE" % (s, cote), 0.002, W2 - X_DIV, (-(W2 - X_DIV) / 2, 0, 0), M["chrome"], v, segments=8, axe="X")
-        insert("INSERT_COULOIR_%d_%s" % (s, cote), fleche(sg * (X_DIV + W2) / 2, y + 0.20 if s > 0 else y + 0.25, 0.018), COULEURS_ETAPES[e], T)
-    if s > 0:
-        g = vide("GRILLE_%d" % s, (0, y + Y_POINTE, 0), T)
-        for k in range(5):
-            cylindre("GRILLE_%d_BARREAU_%d" % (s, k), 0.0018, 0.05, (-0.024 + k * 0.012, 0, 0), M["fer"], g, segments=6)
-        cylindre("GRILLE_%d_TRAVERSE" % s, 0.0022, 0.064, (-0.032, 0, 0.045), M["fer"], g, segments=6, axe="X")
-    for sg, cote in ((-1, "G"), (1, "D")):
-        tri = SLING if sg < 0 else miroir(SLING)
-        gf.construire_sling("SLING_%s_%d" % (cote, s), decale(tri, y), M["toile_rouge"] if cote == "G" else M["toile_bleue"], T, M)
-        batte("BATTE_%s_%d" % (cote, s), (sg * PIVOT[0], y + PIVOT[1]), math.radians(-28) if sg < 0 else math.radians(180 + 28), T)
-    texte("NUMERO_%d" % s, "%d" % (s + 1), 0.05, (0, y + 0.55, 0.0003), M["etape_%d" % e], T)
-    prisme("BLASON_%d" % s, [(px * 0.05, y + 0.555 + py * 0.05) for px, py in
-                              [(-0.8, 0.75), (0.8, 0.75), (0.8, 0.0), (0.45, -0.6), (0.0, -0.95), (-0.45, -0.6), (-0.8, 0.0)]],
-           -0.0005, 0.0002, M["bloc_haut"], T, lisse=None)
-    if s % 2 == 0:
-        texte("NOM_ETAPE_%d" % s, ETAPES[e], 0.035, (0, y + 0.80, 0.0003), M["blanc_texte"], T, espacement=1.1)
-    for k, (x, yy) in enumerate(RUNES.get(s, [])):
-        vide("RUNE_%d_%d" % (s, k), (x, y + yy, R), T)
-        insert("INSERT_RUNE_%d_%d" % (s, k), cercle(x, y + yy, 0.036), (0.3, 0.8, 1.0), T)
-        insert("INSERT_RUNEF_%d_%d" % (s, k), fleche(x, y + yy + 0.075, 0.02), (0.3, 0.8, 1.0), T)
-    if s in BANNIERES:
-        for sg in (-1, 1):
-            b = vide("BANNIERE_%d_%s" % (s, "G" if sg < 0 else "D"), (sg * (W2 + 0.03), y + 0.45, 0.10), T)
-            cylindre("BANNIERE_%d_%d_MAT" % (s, sg), 0.004, 0.32, (0, 0, 0), M["bois_sombre"], b, segments=8)
-            boite("BANNIERE_%d_%d_TOILE" % (s, sg), 0.003, 0.12, 0.16, (0, -sg * 0.0, 0.22), M["etape_%d" % e], b)
-        insert("INSERT_BANNIERE_%d" % s, cercle(0, y + 1.0, 0.03, 6), (1.0, 0.85, 0.2), T)
-    for o in OBSTACLES.get(s, []):
-        obstacle(s, o, T)
-
-
 def bumper(x, y, m_chapeau, T):
     compteur_bumper[0] += 1
     i = compteur_bumper[0]
@@ -320,114 +628,6 @@ def bumper(x, y, m_chapeau, T):
     sphere(nom + "_POINTE", 0.007, (x, y, 0.050), M["chrome"], T, seg=10, anneaux=6)
 
 
-def obstacle(s, o, T):
-    y = yd(s)
-    e = s // 2
-    t = o[0]
-    if t == "bumper":
-        bumper(o[1], y + o[2], M["bumper_%d" % e], T)
-    elif t == "tonneau":
-        x, yy = o[1], y + o[2]
-        cylindre("TONNEAU_%d_%d" % (s, int(o[2] * 100)), 0.024, 0.045, (x, yy, 0), M["bois_clair"], T, segments=16, r2=0.024)
-        for z in (0.008, 0.037):
-            tore("TONNEAU_%d_%d_CERCLE_%d" % (s, int(o[2] * 100), int(z * 1000)), 0.0245, 0.0018, (x, yy, z), M["fer"], T, seg=16, seg2=4)
-        col("COL_TONNEAU_%d_%d" % (s, int(o[2] * 100)), cercle(x, yy, 0.025, 12), T)
-    elif t in ("moulin", "moulin2"):
-        x, yy = o[1], y + o[2]
-        petit = t == "moulin2"
-        k = 0 if x <= 0 else 1
-        v = vide("MOBILE_MOULIN_%d_%d" % (s, k), (x, yy, 0), T)
-        cylindre("MOULIN_%d_%d_MOYEU" % (s, k), 0.020, 0.040, (0, 0, 0.0), M["bois_sombre"], v, segments=12)
-        for kk in range(2):
-            a = kk * math.pi + (math.pi / 2 if k else 0.0)
-            lp = 0.095 if petit else 0.150
-            bm = bm_boite(lp, 0.020, 0.028, (lp / 2 + 0.015, 0, 0.016))
-            for vv in bm.verts:
-                vv.co = Matrix.Rotation(a, 3, "Z") @ vv.co
-            objet_uv("MOULIN_%d_%d_PALE_%d" % (s, k, kk), bm, M["bois"], v, 0.1)
-        cylindre("MOULIN_%d_%d_CAPOT" % (s, k), 0.022, 0.012, (0, 0, 0.040), M["toile_rouge"], v, segments=12, r2=0.008)
-        col("COL_MOULIN_AXE_%d_%d" % (s, k), cercle(x, yy, 0.021, 10), T)
-    elif t == "arbres":
-        y0, rangs = y + o[1], o[2]
-        k = 0
-        for r in range(rangs):
-            dx = 0.012 if r % 2 == 0 else -0.012
-            xs = [-0.232, -0.035 + dx, 0.035 + dx, 0.232] if r % 2 == 0 else [-0.225, 0.0 + dx, 0.225]
-            for x in xs:
-                yy = y0 + r * 0.22
-                nom = "ARBRE_%d_%d" % (s, k)
-                cylindre(nom + "_TRONC", 0.011, 0.04, (x, yy, 0), M["tronc"], T, segments=8)
-                cylindre(nom + "_CIME", 0.030, 0.06, (x, yy, 0.03), M["feuillage" if k % 2 else "feuillage_clair"], T, segments=7, r2=0.0)
-                col("COL_" + nom, cercle(x, yy, 0.012, 8), T)
-                k += 1
-    elif t == "douves":
-        y0, y1 = y + EAU[0], y + EAU[1]
-        prisme("EAU_%d" % s, [(-W2, y0), (W2, y0), (W2, y1), (-W2, y1)], -0.0004, 0.0006, M["eau"], T, lisse=None)
-        for yy in (y0 - 0.006, y1 + 0.006):
-            prisme("DOUVE_BORD_%d_%d" % (s, int(yy * 100)), [(-W2, yy - 0.006), (W2, yy - 0.006), (W2, yy + 0.006), (-W2, yy + 0.006)], 0.0, 0.0015, M["bloc_haut"], T, lisse=None)
-        ponts = [(-0.12, 0.13), (0.12, 0.13)]
-        for k, (x, lw) in enumerate(ponts):
-            v = vide("MOBILE_PONT_%d_%d" % (s, k), (x, y1, 0.0), T)
-            bm = bm_boite(lw, y1 - y0 + 0.012, 0.004, (0, -(y1 - y0) / 2, -0.0015))
-            objet_uv("PONT_%d_%d_PLANCHER" % (s, k), bm, M["bois"], v, 0.06)
-            for sg in (-1, 1):
-                cylindre("PONT_%d_%d_CHAINE_%d" % (s, k, sg), 0.0015, 0.09, (sg * lw / 2, 0.0, 0.0), M["fer"], v, segments=6)
-                boite("PONT_%d_%d_TOUR_%d" % (s, k, sg), 0.012, 0.012, 0.12, (x + sg * (lw / 2 + 0.008), y1 + 0.012, 0.06), M["bloc_haut"], T)
-                col("COL_PONT_TOUR_%d_%d_%d" % (s, k, sg), [(x + sg * (lw / 2 + 0.008) - 0.007, y1 + 0.005), (x + sg * (lw / 2 + 0.008) + 0.007, y1 + 0.005),
-                                                          (x + sg * (lw / 2 + 0.008) + 0.007, y1 + 0.019), (x + sg * (lw / 2 + 0.008) - 0.007, y1 + 0.019)], T)
-    elif t == "herse":
-        cote, yy = o[1], y + o[2]
-        if cote == 0:
-            x0, x1 = -W2, W2
-        elif cote < 0:
-            x0, x1 = -W2, 0.0
-        else:
-            x0, x1 = 0.0, W2
-        k = 0 if cote <= 0 else 1
-        v = vide("MOBILE_HERSE_%d_%d" % (s, k), ((x0 + x1) / 2, yy, 0.0), T)
-        lw = x1 - x0 - 0.004
-        bm = bmesh.new()
-        n = int(lw / 0.022)
-        for i in range(n + 1):
-            bm_ajout_boite(bm, 0.004, 0.004, 0.068, (-lw / 2 + i * lw / n, 0, -0.001))
-            bm_ajout_boite(bm, 0.0035, 0.0035, 0.004, (-lw / 2 + i * lw / n, 0, -0.037))
-        for z in (-0.02, 0.0, 0.02):
-            bm_ajout_boite(bm, lw, 0.005, 0.004, (0, 0, z))
-        objet_bm("HERSE_%d_%d_GRILLE" % (s, k), bm, M["fer"], v)
-        bm = bmesh.new()
-        bm_ajout_boite(bm, x1 - x0, 0.05, 0.04, ((x0 + x1) / 2, yy, 0.125))
-        objet_uv("HERSE_%d_%d_LINTEAU" % (s, k), bm, M["pierre"], T, 0.2)
-    elif t == "fleau":
-        sg, yy = o[1], y + o[2]
-        k = 0 if sg < 0 else 1
-        v = vide("MOBILE_FLEAU_%d_%d" % (s, k), (sg * (W2 - 0.02), yy, 0.0), T, )
-        cylindre("FLEAU_%d_%d_PIVOT" % (s, k), 0.016, 0.05, (0, 0, 0), M["fer"], v, segments=12)
-        bm = bm_boite(0.15, 0.016, 0.02, (-sg * 0.085, 0, 0.014))
-        objet_uv("FLEAU_%d_%d_BRAS" % (s, k), bm, M["bois_sombre"], v, 0.05)
-        sphere("FLEAU_%d_%d_MASSE" % (s, k), 0.022, (-sg * 0.165, 0, 0.022), M["fer"], v, seg=12, anneaux=8)
-        for a in range(6):
-            ang = a * math.pi / 3
-            cylindre("FLEAU_%d_%d_PIC_%d" % (s, k, a), 0.004, 0.012, (-sg * 0.165 + 0.02 * math.cos(ang), 0.02 * math.sin(ang), 0.016), M["chrome"], v, segments=6, r2=0.0)
-        col("COL_FLEAU_PIVOT_%d_%d" % (s, k), cercle(sg * (W2 - 0.02), yy, 0.017, 10), T)
-    elif t == "chicane":
-        y0 = y + o[1]
-        murs = [[(-W2, y0), (-0.06, y0 + 0.22)], [(W2, y0 + 0.55), (0.06, y0 + 0.77)], [(-W2, y0 + 1.1), (-0.06, y0 + 1.32)]]
-        for k, pts in enumerate(murs):
-            mur("CHICANE_%d_%d" % (s, k), pts, 0.012, 0.034, M["bloc_haut"], T)
-            cylindre("CHICANE_%d_%d_BOUT" % (s, k), 0.008, 0.036, (pts[1][0], pts[1][1], 0), M["or"], T, segments=12)
-    elif t == "dragon":
-        yy = y + o[1]
-        v = vide("MOBILE_DRAGON", (0.0, yy, 0.0), T)
-        bm = bm_boite(0.11, 0.06, 0.045, (0, 0, 0.0225), biseau=0.008)
-        objet_bm("DRAGON_TETE", bm, M["dragon"], v, lisse=40)
-        bm = bm_boite(0.07, 0.045, 0.02, (0, -0.045, 0.012), biseau=0.006)
-        objet_bm("DRAGON_MACHOIRE", bm, M["dragon"], v, lisse=40)
-        for sg in (-1, 1):
-            cylindre("DRAGON_CORNE_%d" % sg, 0.008, 0.05, (sg * 0.04, 0.02, 0.04), M["bloc_haut"], v, segments=8, r2=0.0)
-            sphere("DRAGON_OEIL_%d" % sg, 0.008, (sg * 0.03, -0.028, 0.035), M["oeil"], v, seg=10, anneaux=6)
-            cylindre("DRAGON_DENT_%d" % sg, 0.004, 0.012, (sg * 0.02, -0.065, 0.004), M["plastique_blanc"], v, segments=6, r2=0.0)
-
-
 def sommet(T):
     yh = L_TOT
     col("COL_BORDS_HAUT", [(-W2 - 0.03, yh), (W2 + 0.03, yh), (W2 + 0.03, yh + 0.03), (-W2 - 0.03, yh + 0.03)], T, -0.005, 0.12)
@@ -435,16 +635,11 @@ def sommet(T):
     bm_ajout_boite(bm, W + 0.10, 0.05, 0.075, (0, yh + 0.025, 0.0375))
     for k in range(5):
         bm_ajout_boite(bm, 0.07, 0.05, 0.035, (-0.26 + k * 0.13, yh + 0.025, 0.0925))
+    vide("TRONE_ARRIVEE", (0, yh + 0.06, 0.10), T)
     objet_uv("REMPART_HAUT", bm, M["pierre"], T, 0.35)
-    vide("TROU_1", (0, Y_TROU, 0), T)
-    vide("TROU_1_DIR", (0, Y_TROU - 0.05, 0), T)
-    cylindre("TROU_1_FOND", 0.022, 0.0006, (0, Y_TROU, -0.0001), M["trou"], T, segments=40)
-    tore("TROU_1_BAGUE", 0.023, 0.002, (0, Y_TROU, 0.0008), M["or"], T)
-    arc = [(0.055 * math.cos(a), Y_TROU + 0.055 * math.sin(a)) for a in [math.radians(d) for d in range(-35, 216, 10)]]
-    mur("FER_CHEVAL", arc, 0.008, 0.034, M["or"], T)
-    insert("INSERT_COURONNE", [(-0.05, Y_TROU - 0.13), (-0.05, Y_TROU - 0.09), (-0.025, Y_TROU - 0.11), (0.0, Y_TROU - 0.085),
-                               (0.025, Y_TROU - 0.11), (0.05, Y_TROU - 0.09), (0.05, Y_TROU - 0.13)], (1.0, 0.8, 0.15), T)
-    texte("TEXTE_TRONE", "LE TRONE", 0.028, (0, Y_TROU - 0.20, 0.0003), M["or"], T, espacement=1.15)
+    insert("INSERT_COURONNE", [(-0.05, L_TOT - 0.43), (-0.05, L_TOT - 0.39), (-0.025, L_TOT - 0.41), (0.0, L_TOT - 0.385),
+                               (0.025, L_TOT - 0.41), (0.05, L_TOT - 0.39), (0.05, L_TOT - 0.43)], (1.0, 0.8, 0.15), T)
+    texte("TEXTE_TRONE", "LE TRONE", 0.028, (0, L_TOT - 0.50, 0.0003), M["or"], T, espacement=1.15)
     v = vide("TRONE", (0, yh + 0.08, 0.0), T)
     boite("TRONE_ASSISE", 0.16, 0.10, 0.06, (0, 0, 0.03), M["toile_rouge"], v, biseau=0.006)
     boite("TRONE_DOSSIER", 0.18, 0.025, 0.24, (0, 0.05, 0.12), M["or"], v, biseau=0.006)
@@ -511,8 +706,8 @@ def construire(decor=True):
     col_plaque("COL_BORDS_D", W2, W2 + 0.03, y0, y1, -0.005, 0.12, P)
     for s in range(N_ST):
         T = vide("TRONCON_%d" % s, (0, 0, 0), P)
-        y0 = yd(s) + Y_POINTE if s > 0 else -0.03
-        y1 = yd(s + 1) + Y_POINTE if s < N_ST - 1 else L_TOT
+        y0 = yd(s) - 0.06 if s > 0 else -0.03
+        y1 = yd(s + 1) - 0.06 if s < N_ST - 1 else L_TOT
         vide("STATION_%d" % s, (0, yd(s), 0), T)
         sol(T, s, y0, y1)
         station(s, T)
@@ -546,7 +741,7 @@ def fusionner():
                 continue
             n = o.name
             if n.startswith("COL_"):
-                if n.startswith("COL_SLING"):
+                if n.startswith("COL_SLING") or n.startswith(SPEC_COL):
                     continue
                 (blocs if n.startswith("COL_BLOC") else murs).append(o)
             elif n.startswith(("BATTE_", "INSERT_", "ECRAN")) or n.endswith("_CHAPEAU"):
