@@ -7,6 +7,7 @@ const NOMS := [
 	"canon", "coffre", "tombante", "tombantes", "kraken", "abordage", "kickback", "tresor",
 	"perroquet", "tourbillon", "poteau",
 	"super_jackpot", "surcharge", "overdrive", "hack", "noyau", "boucle", "reinjection", "combo", "chemin",
+	"rune", "plouf", "herse", "fleau", "dragon", "etage", "banniere", "victoire",
 ]
 const NB_VOIX_3D := 16
 const NB_VOIX_2D := 4

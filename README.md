@@ -131,6 +131,14 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## v0.22 : mode ascension « La Citadelle » (table 7, `blender/generer_ascension.py`, `scripts/tables/ascension/`)
+- Un flipper de 100 m à gravir en 16 étages (6,25 m chacun), avec 2 battes et 2 slings à chaque étage. On monte par les couloirs extérieurs (portes à sens unique) ; une bille qui tombe dans la goulotte centrale redescend à l'étage du dessous. Seule la goulotte du tout premier étage fait perdre la bille.
+- La vue (casque ou caméra) glisse d'étage en étage avec la bille.
+- Runes bleues d'élan au milieu de chaque étage, obstacles par étape : village (tonneaux), moulins (ailes qui tournent), forêt, douves (ponts-levis, PLOUF = retour en bas de l'étage), remparts (herses), cour (fléaux), donjon, dragon.
+- Bannières aux étages 5, 9 et 13 : une balle rendue, et on y reprend si on retombe plus bas (au prix d'une balle).
+- Victoire : la bille dans le trône tout en haut = 1 000 000 + bonus de temps + bonus de balles restantes.
+- Décor extérieur (ciel, soleil, montagnes, château) : `blender/decor_ascension.py`, textures `blender/textures_ascension.py`, rendus `python3 blender/rendu_ascension.py -- 20`. Sons médiévaux : `python3 outils/generer_sons_ascension.py`.
+
 ## v0.21 : Neon Circuit enrichie (`blender/cyber_riche.py`, `scripts/tables/cyber/`)
 - SENTINELLE : un robot de sécurité patrouille sur un rail en haut à droite (cible mobile, de plus en plus rapide). 3 coups = SENTINELLE HS : elle s'enfonce dans le plateau et le PARE-FEU (lasers rouges devant le terminal) tombe pendant 25 s.
 - INTRUSION : pendant la brèche, le terminal donne 200 000 (plus à chaque niveau) et un hack garanti.

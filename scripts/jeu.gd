@@ -111,6 +111,10 @@ func _preparer_table() -> void:
 	pass
 
 
+func decalage_vue() -> Vector3:
+	return Vector3.ZERO
+
+
 func _reinitialiser_table() -> void:
 	pass
 
@@ -195,7 +199,7 @@ func _creer_collisions() -> void:
 		corps.add_child(forme)
 		add_child(corps)
 		corps.global_transform = mi.global_transform
-		corps.physics_material_override = mat_sol if nom == "COL_PLATEAU" else (mat_vitre if nom == "COL_VITRE" else (mat_bord if nom == "COL_BORDS" else mat_mur))
+		corps.physics_material_override = mat_sol if nom.begins_with("COL_PLATEAU") else (mat_vitre if nom.begins_with("COL_VITRE") else (mat_bord if nom.begins_with("COL_BORDS") else mat_mur))
 		corps.set_meta("type", type)
 		corps.set_meta("nom", nom)
 

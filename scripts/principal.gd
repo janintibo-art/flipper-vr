@@ -43,6 +43,10 @@ var lanternes: Array[OmniLight3D] = []
 var origine_vr: XROrigin3D
 var position_vr := -1
 var lumiere := 0.45
+var decalage := Vector3.ZERO
+var hauteur_origine := 0.0
+var soleil: DirectionalLight3D
+var ciel: Sky
 
 
 func _ready() -> void:
@@ -102,6 +106,8 @@ func _charger_table(i: int) -> void:
 	lumieres_table.clear()
 	sons.charger_theme(String(info["sons"]))
 	_appliquer_salle(String(info.get("salle", "")))
+	_appliquer_exterieur(bool(info.get("exterieur", false)))
+	decalage = Vector3.ZERO
 	var scene := load(String(info["modele"])) as PackedScene
 	table = scene.instantiate()
 	add_child(table)
@@ -153,6 +159,42 @@ func _appliquer_salle(chemin: String) -> void:
 		l.global_position = (m as Node3D).global_position
 		lanternes.append(l)
 		n += 1
+
+
+func _appliquer_exterieur(actif: bool) -> void:
+	if actif:
+		salle_defaut.visible = false
+		if ciel == null:
+			var m := ProceduralSkyMaterial.new()
+			m.sky_top_color = Color(0.18, 0.28, 0.55)
+			m.sky_horizon_color = Color(0.95, 0.62, 0.38)
+			m.ground_horizon_color = Color(0.55, 0.42, 0.32)
+			m.ground_bottom_color = Color(0.08, 0.07, 0.06)
+			m.sun_angle_max = 8.0
+			m.sun_curve = 0.08
+			ciel = Sky.new()
+			ciel.sky_material = m
+			ciel.process_mode = Sky.PROCESS_MODE_QUALITY if not mode_mobile else Sky.PROCESS_MODE_AUTOMATIC
+		env.background_mode = Environment.BG_SKY
+		env.sky = ciel
+		env.ambient_light_color = Color(0.55, 0.52, 0.58)
+		env.ambient_light_energy = 0.55
+		if soleil == null:
+			soleil = DirectionalLight3D.new()
+			soleil.light_color = Color(1.0, 0.78, 0.55)
+			soleil.rotation_degrees = Vector3(-24.0, -35.0, 0.0)
+			soleil.shadow_enabled = not mode_mobile
+			soleil.directional_shadow_max_distance = 12.0
+			soleil.light_specular = 0.3
+			add_child(soleil)
+		soleil.visible = true
+		soleil.light_energy = 1.1
+	else:
+		env.background_mode = Environment.BG_COLOR
+		env.ambient_light_color = Color(0.45, 0.38, 0.40)
+		env.ambient_light_energy = 0.45
+		if soleil:
+			soleil.visible = false
 
 
 func _couleur_nom(nom: String, defaut: Color) -> Color:
@@ -298,7 +340,8 @@ func _appliquer_options(options: Dictionary) -> void:
 	_appliquer_lumiere()
 	if origine_vr:
 		var assis := int(options.get("position_vr", 0)) == 1
-		origine_vr.position.y = (0.40 if assis else 0.0) - float(options.get("hauteur_vr", 0.0))
+		hauteur_origine = (0.40 if assis else 0.0) - float(options.get("hauteur_vr", 0.0))
+		origine_vr.position.y = hauteur_origine + decalage.y
 		if position_vr != int(assis):
 			if position_vr != -1:
 				XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
@@ -344,19 +387,20 @@ func _appliquer_lumiere() -> void:
 
 func _process(delta: float) -> void:
 	temps += delta
+	_suivre_table()
 	for k in lanternes.size():
 		var f := 0.88 + 0.07 * sin(temps * 7.3 + k * 1.7) + 0.05 * sin(temps * 13.1 + k * 0.9)
 		lanternes[k].light_energy = 2.2 * f
 	if camera_bureau and menu_ouvert and menu.mode == "principal":
 		var a := temps * 0.12
-		var pos := CENTRE_ORBITE + Vector3(sin(a) * 2.3, 0.55 + sin(temps * 0.21) * 0.15, cos(a) * 2.3)
+		var pos := CENTRE_ORBITE + decalage + Vector3(sin(a) * 2.3, 0.55 + sin(temps * 0.21) * 0.15, cos(a) * 2.3)
 		camera_bureau.fov = 40.0
-		camera_bureau.look_at_from_position(pos, CENTRE_ORBITE + Vector3(0.35, 0.05, 0.0), Vector3.UP)
+		camera_bureau.look_at_from_position(pos, CENTRE_ORBITE + decalage + Vector3(0.35, 0.05, 0.0), Vector3.UP)
 	elif camera_bureau and transition_camera < 1.0:
 		transition_camera = minf(1.0, transition_camera + delta * 1.2)
 		var v: Array = VUES[vue_actuelle]
-		var cible_pos: Vector3 = v[0]
-		var cible_vise: Vector3 = v[1]
+		var cible_pos: Vector3 = v[0] + decalage
+		var cible_vise: Vector3 = v[1] + decalage
 		var t := smoothstep(0.0, 1.0, transition_camera)
 		var depart := camera_bureau.global_position
 		camera_bureau.global_position = depart.lerp(cible_pos, t)
@@ -364,6 +408,26 @@ func _process(delta: float) -> void:
 		camera_bureau.fov = lerpf(camera_bureau.fov, v[2], t)
 	if vr_ecran_menu and vr_ecran_menu.visible:
 		_maj_laser_vr()
+
+
+func _suivre_table() -> void:
+	var d := Vector3.ZERO
+	if jeu != null and is_instance_valid(jeu):
+		d = jeu.decalage_vue()
+	if d.is_equal_approx(decalage):
+		return
+	var delta_d := d - decalage
+	decalage = d
+	if origine_vr:
+		origine_vr.position = Vector3(0.0, hauteur_origine, 1.05) + d
+	if camera_bureau and transition_camera >= 1.0 and not (menu_ouvert and menu.mode == "principal"):
+		camera_bureau.global_position += delta_d
+	if spot:
+		spot.position = Vector3(0, 2.6, -0.75) + d
+	if vr_ecran_menu:
+		vr_ecran_menu.position = Vector3(0.0, 1.55, 0.25) + d
+	if soleil:
+		soleil.position = d
 
 
 func _creer_menu_vr() -> void:
@@ -613,8 +677,8 @@ func _creer_camera_bureau() -> void:
 func _appliquer_vue(i: int) -> void:
 	vue_actuelle = i % VUES.size()
 	var v: Array = VUES[vue_actuelle]
-	var pos: Vector3 = v[0]
-	var cible: Vector3 = v[1]
+	var pos: Vector3 = v[0] + decalage
+	var cible: Vector3 = v[1] + decalage
 	camera_bureau.fov = v[2]
 	camera_bureau.look_at_from_position(pos, cible, Vector3.UP)
 
