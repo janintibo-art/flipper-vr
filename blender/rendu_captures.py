@@ -247,10 +247,13 @@ def rendre(echantillons=64, largeur=1280, hauteur=720, vues=None):
     sc.render.image_settings.file_format = "PNG"
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ".gdignore"), "w").close()
-    for nom, (pos, cible, focale) in VUES.items():
+    for nom, (pos, cible, focale) in {**VUES, **getattr(TABLE, "VUES", {})}.items():
         if vues and nom not in vues:
             continue
         cam = camera("CAM_" + nom, pos, cible, focale)
+        for v in ("VITRE", "FRONTON_VITRE"):
+            if v in bpy.data.objects:
+                bpy.data.objects[v].hide_render = nom in getattr(TABLE, "SANS_VITRE", ())
         sc.camera = cam
         sc.render.filepath = os.path.join(SORTIE, nom + ".png")
         bpy.ops.render.render(write_still=True)

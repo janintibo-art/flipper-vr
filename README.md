@@ -131,6 +131,15 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## L'Antre du Dragon (table 8, v0.25)
+Plateau large, 3 battes, thème donjon et dragon original (noms, textes et dessins créés pour ce jeu). Sculptures faites par le code (`blender/sculpter_dragon.py`) : tête de dragon articulée, cou à écailles, grotte, donjon.
+- B-R-A-I-S-E : les cibles et les coups sur le museau allument les lettres ; les 6 ouvrent la GUEULE. Le dragon avale la bille et la recrache dans les flammes. 1er passage = PREMIER SANG, 2e = FUREUR (multibille), 3e = DRAGON VAINCU (1 000 000).
+- DONJON : 3 coups lèvent la herse, la bille lance le DÉ À 20 FACES (1 = échec, 20 = critique avec extra ball).
+- GELÉE VORACE : la rampe droite traverse un bloc de gelée qui gobe les billes ; 3 billes = INDIGESTION (multibille 3 billes). Orbites ou écus pour la nourrir.
+- SENTIER (rampe gauche) : avance sur la CARTE DU ROYAUME, 5 lieux = extra ball.
+- 5 CLASSES (dragon, donjon, orbites, échoppe, sentier) = LÉGENDE, points x3 pendant 40 s. CHAUDRONS = or, 100 PO = un objet au hasard à l'ÉCHOPPE.
+- Régénérer : `python3 blender/sculpter_dragon.py`, `python3 blender/rendu_art_dragon.py`, `python3 blender/generer_dragon.py`, sons `python3 outils/generer_sons_dragon.py`, rendus `python3 blender/rendu_captures.py -- 24 dragon`. Polices OFL dans `blender/polices/`.
+
 ## v0.24 : La Citadelle, milieu des étages rempli (`blender/plateau_ascension.py`)
 - PUITS AUX VŒUX au centre de chaque étage : une bille lente y tombe et fait un vœu (objectif +1 ou pont-levis baissé, bonus X, super rampe, 50 000), puis ressort vers une batte.
 - CIBLES DE QUÊTE : 3 cibles sur le mur opposé à la rampe, à viser avec l'autre batte. Les 3 = SUPER RAMPE (la prochaine montée rapporte le double).
