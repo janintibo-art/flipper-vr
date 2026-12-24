@@ -9,6 +9,7 @@ const NOMS := [
 	"super_jackpot", "surcharge", "overdrive", "hack", "noyau", "boucle", "reinjection", "combo", "chemin",
 	"rune", "plouf", "herse", "fleau", "dragon", "etage", "banniere", "victoire",
 	"flammes", "avale", "de", "gelee", "achat", "legende", "critique",
+	"idee", "pensee", "plume", "the", "grue", "voeu", "ralenti", "compaction", "merci", "demande", "fait", "outil",
 ]
 const NB_VOIX_3D := 16
 const NB_VOIX_2D := 4

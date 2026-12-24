@@ -131,6 +131,19 @@ Plateau large à 4 battes, thème jeu vidéo rétro original : héros chevalier 
 - Stellar Forge et L'Or du Kraken : slings remontés (la bille restait coincée pour de bon au bas du couloir de retour droit), cale sous le fil gauche refaite.
 - L'Or du Kraken : coin entre la petite batte du haut et le mur du lanceur, cale sous le fil de la rampe droite.
 
+## Claude (table 9, v0.26)
+La table de Claude : un bureau d'écrivain la nuit. Plateau large, 3 battes, bibliothèque sous les étoiles autour. Thème, textes, dessins, sons et musique créés pour ce jeu (piano doux et kalimba). Le bas du plateau et le tracé des rampes reprennent le squelette testé de L'Antre du Dragon ; les objets, les règles et le décor sont nouveaux.
+- LA PAGE : au centre du plateau, une page où la table écrit à la main pendant la partie (haïkus, contes, encouragements).
+- C-L-A-U-D-E : les 6 lettres préparent une idée ; l'allée centrale mène sous l'ÉTINCELLE, qui lance une DEMANDE.
+- 4 DEMANDES : POÈME (3 rampes = 3 vers), CODE (8 bumpers = 8 bugs, puis l'allée, le thé ou le tiroir pour lancer les tests), ENQUÊTE (3 sources différentes), CONTE (4 tirs différents). Deux demandes = extra ball à la rampe gauche, les quatre = multibille MERCI (3 billes, jackpots doublés).
+- FENÊTRE DE CONTEXTE : chaque tir ajoute un jeton ; 10 jetons = COMPACTION, bonus +1 et multibille PENSÉES PARALLÈLES. En multibille les rampes donnent BELLE IDÉE, 3 jackpots allument EURÊKA dans l'allée.
+- O-U-I (couloirs du haut) : bonus +1, et le temps ralentit un instant quand la bille redescend vers les battes (PRENDS TON TEMPS).
+- GRUES EN PAPIER : la rampe droite plie une grue ; 3 grues = un vœu à faire dans le thé.
+- PAUSE THÉ (trou du haut) : la table propose deux cadeaux, on choisit avec les battes.
+- TIROIR À OUTILS : les 3 cibles « ? » font glisser le couvercle du tiroir ; la bille qui y tombe gagne un outil (loupe, boulier, sablier, carnet, origami, gomme).
+- BATTES PRÉCISES (seulement sur cette table) : le moment où l'on appuie choisit le tir. De la base vers le bout de la batte gauche : rampe gauche, allée, thé, rampe droite. Batte droite : rampe droite, allée, rampe gauche, orbite gauche. La petite batte du haut reste une batte ordinaire. Les points visés sont les vides `VISEE_*` du modèle, les fenêtres sont dans `regles_claude.gd` (`FENETRES`, `TIRS`).
+- Régénérer : `python3 blender/generer_claude.py`, pièce `python3 blender/generer_salle_claude.py`, sons `python3 outils/generer_sons_claude.py`, rendus `python3 blender/rendu_captures.py -- 24 claude`. Polices OFL (Caveat, DM Serif Display) dans `blender/polices/` et `assets/polices/`.
+
 ## L'Antre du Dragon (table 8, v0.25)
 Plateau large, 3 battes, thème donjon et dragon original (noms, textes et dessins créés pour ce jeu). Sculptures faites par le code (`blender/sculpter_dragon.py`) : tête de dragon articulée, cou à écailles, grotte, donjon.
 - B-R-A-I-S-E : les cibles et les coups sur le museau allument les lettres ; les 6 ouvrent la GUEULE. Le dragon avale la bille et la recrache dans les flammes. 1er passage = PREMIER SANG, 2e = FUREUR (multibille), 3e = DRAGON VAINCU (1 000 000).

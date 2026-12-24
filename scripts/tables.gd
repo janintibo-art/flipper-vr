@@ -101,7 +101,19 @@ const LISTE := [
 		"apercu": "res://assets/interface/tables/dragon.jpg",
 		"couleur": Color(1.0, 0.35, 0.1),
 	},
-	{"id": "table_9", "nom": "TABLE 9", "accroche": "Bientôt disponible"},
+	{
+		"id": "claude",
+		"teinte": 0.8,
+		"nom": "CLAUDE",
+		"accroche": "L'atelier des idées : une page qui s'écrit, du thé et des grues en papier",
+		"modele": "res://assets/modeles/claude.glb",
+		"regles": "res://scripts/tables/claude/regles_claude.gd",
+		"ecran": "res://scripts/tables/claude/ecran_claude.gd",
+		"sons": "claude",
+		"salle": "res://assets/modeles/salle_claude.glb",
+		"apercu": "res://assets/interface/tables/claude.jpg",
+		"couleur": Color(0.93, 0.47, 0.32),
+	},
 	{"id": "table_10", "nom": "TABLE 10", "accroche": "Bientôt disponible"},
 ]
 
